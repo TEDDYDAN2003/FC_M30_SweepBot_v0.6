@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+reports/
+data/journal/
+config.demo.local.yaml
+config.journal.overrides.json
+KILL
+KILL_SWITCH
+*.egg-info/
+dist/
+build/

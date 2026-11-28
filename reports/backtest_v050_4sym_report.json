@@ -1,0 +1,1306 @@
+{
+  "version": "0.5.0",
+  "config_entry_mode": "sweep_reaction",
+  "timeframe": "M30",
+  "commission_r": 0.02,
+  "in_sample_2024_2025": {
+    "XAUUSD": {
+      "trades": 105,
+      "wins": 38,
+      "losses": 67,
+      "breakevens": 0,
+      "trades_per_week": 1.01,
+      "win_rate_pct": 36.19,
+      "profit_factor": 1.164,
+      "net_r": 9.27,
+      "expectancy_r": 0.0883,
+      "avg_win_r": 1.731,
+      "avg_loss_r": -0.843,
+      "max_dd_r": 8.68,
+      "calmar_r": 1.07,
+      "max_consec_losses": 9,
+      "avg_sl_atr": 1.442,
+      "avg_spread_cost_r": 0.0637,
+      "median_mfe_r": 0.828,
+      "median_mae_r": 0.835,
+      "pct_reaching_1_0r": 45.7,
+      "pct_reaching_1_4r": 41.9,
+      "pct_reaching_1_8r": 24.8,
+      "by_year": {
+        "2024": {
+          "trades": 60,
+          "win_rate_pct": 31.7,
+          "pf": 0.98,
+          "net_r": -0.64
+        },
+        "2025": {
+          "trades": 45,
+          "win_rate_pct": 42.2,
+          "pf": 1.43,
+          "net_r": 9.91
+        }
+      },
+      "by_exit": {
+        "stop_loss": {
+          "count": 34,
+          "net_r": -34.68
+        },
+        "sweep_level_invalidated_on_close": {
+          "count": 33,
+          "net_r": -21.84
+        },
+        "take_profit": {
+          "count": 38,
+          "net_r": 65.75
+        }
+      },
+      "by_zone": {
+        "SWEEP_EMA": {
+          "count": 105,
+          "wins": 38,
+          "net_r": 9.23
+        }
+      },
+      "by_session": {
+        "LONDON": {
+          "count": 43,
+          "wins": 17,
+          "net_r": 10.06
+        },
+        "NEW_YORK": {
+          "count": 14,
+          "wins": 2,
+          "net_r": -6.62
+        },
+        "LDN_NY_OVERLAP": {
+          "count": 48,
+          "wins": 19,
+          "net_r": 5.79
+        }
+      },
+      "commission_r_per_trade": 0.02
+    },
+    "GBPJPY": {
+      "trades": 94,
+      "wins": 33,
+      "losses": 61,
+      "breakevens": 0,
+      "trades_per_week": 0.9,
+      "win_rate_pct": 35.11,
+      "profit_factor": 1.076,
+      "net_r": 4.02,
+      "expectancy_r": 0.0427,
+      "avg_win_r": 1.732,
+      "avg_loss_r": -0.871,
+      "max_dd_r": 12.04,
+      "calmar_r": 0.33,
+      "max_consec_losses": 9,
+      "avg_sl_atr": 1.399,
+      "avg_spread_cost_r": 0.0612,
+      "median_mfe_r": 1.014,
+      "median_mae_r": 0.871,
+      "pct_reaching_1_0r": 50.0,
+      "pct_reaching_1_4r": 41.5,
+      "pct_reaching_1_8r": 16.0,
+      "by_year": {
+        "2024": {
+          "trades": 48,
+          "win_rate_pct": 29.2,
+          "pf": 0.79,
+          "net_r": -6.28
+        },
+        "2025": {
+          "trades": 46,
+          "win_rate_pct": 41.3,
+          "pf": 1.46,
+          "net_r": 10.3
+        }
+      },
+      "by_exit": {
+        "sweep_level_invalidated_on_close": {
+          "count": 29,
+          "net_r": -20.49
+        },
+        "take_profit": {
+          "count": 33,
+          "net_r": 57.09
+        },
+        "stop_loss": {
+          "count": 32,
+          "net_r": -32.64
+        }
+      },
+      "by_zone": {
+        "SWEEP_EMA": {
+          "count": 94,
+          "wins": 33,
+          "net_r": 3.96
+        }
+      },
+      "by_session": {
+        "LONDON": {
+          "count": 42,
+          "wins": 16,
+          "net_r": 3.93
+        },
+        "LDN_NY_OVERLAP": {
+          "count": 35,
+          "wins": 13,
+          "net_r": 2.89
+        },
+        "NEW_YORK": {
+          "count": 17,
+          "wins": 4,
+          "net_r": -2.86
+        }
+      },
+      "commission_r_per_trade": 0.02
+    },
+    "EURUSD": {
+      "trades": 114,
+      "wins": 49,
+      "losses": 65,
+      "breakevens": 0,
+      "trades_per_week": 1.09,
+      "win_rate_pct": 42.98,
+      "profit_factor": 1.493,
+      "net_r": 28.05,
+      "expectancy_r": 0.246,
+      "avg_win_r": 1.734,
+      "avg_loss_r": -0.876,
+      "max_dd_r": 4.2,
+      "calmar_r": 6.68,
+      "max_consec_losses": 5,
+      "avg_sl_atr": 1.415,
+      "avg_spread_cost_r": 0.0255,
+      "median_mfe_r": 0.977,
+      "median_mae_r": 0.788,
+      "pct_reaching_1_0r": 50.0,
+      "pct_reaching_1_4r": 46.5,
+      "pct_reaching_1_8r": 27.2,
+      "by_year": {
+        "2024": {
+          "trades": 59,
+          "win_rate_pct": 42.4,
+          "pf": 1.45,
+          "net_r": 13.55
+        },
+        "2025": {
+          "trades": 55,
+          "win_rate_pct": 43.6,
+          "pf": 1.53,
+          "net_r": 14.49
+        }
+      },
+      "by_exit": {
+        "stop_loss": {
+          "count": 43,
+          "net_r": -43.86
+        },
+        "take_profit": {
+          "count": 49,
+          "net_r": 84.96
+        },
+        "sweep_level_invalidated_on_close": {
+          "count": 22,
+          "net_r": -13.08
+        }
+      },
+      "by_zone": {
+        "SWEEP_EMA": {
+          "count": 114,
+          "wins": 49,
+          "net_r": 28.02
+        }
+      },
+      "by_session": {
+        "LONDON": {
+          "count": 63,
+          "wins": 23,
+          "net_r": 2.88
+        },
+        "LDN_NY_OVERLAP": {
+          "count": 34,
+          "wins": 20,
+          "net_r": 22.11
+        },
+        "NEW_YORK": {
+          "count": 17,
+          "wins": 6,
+          "net_r": 3.03
+        }
+      },
+      "commission_r_per_trade": 0.02
+    },
+    "GBPUSD": {
+      "trades": 98,
+      "wins": 29,
+      "losses": 69,
+      "breakevens": 0,
+      "trades_per_week": 0.94,
+      "win_rate_pct": 29.59,
+      "profit_factor": 0.799,
+      "net_r": -12.62,
+      "expectancy_r": -0.1287,
+      "avg_win_r": 1.734,
+      "avg_loss_r": -0.912,
+      "max_dd_r": 17.24,
+      "calmar_r": -0.73,
+      "max_consec_losses": 16,
+      "avg_sl_atr": 1.461,
+      "avg_spread_cost_r": 0.0489,
+      "median_mfe_r": 0.649,
+      "median_mae_r": 0.978,
+      "pct_reaching_1_0r": 39.8,
+      "pct_reaching_1_4r": 35.7,
+      "pct_reaching_1_8r": 19.4,
+      "by_year": {
+        "2024": {
+          "trades": 51,
+          "win_rate_pct": 25.5,
+          "pf": 0.65,
+          "net_r": -11.89
+        },
+        "2025": {
+          "trades": 47,
+          "win_rate_pct": 34.0,
+          "pf": 0.97,
+          "net_r": -0.73
+        }
+      },
+      "by_exit": {
+        "stop_loss": {
+          "count": 48,
+          "net_r": -48.96
+        },
+        "sweep_level_invalidated_on_close": {
+          "count": 21,
+          "net_r": -13.94
+        },
+        "take_profit": {
+          "count": 29,
+          "net_r": 50.26
+        }
+      },
+      "by_zone": {
+        "SWEEP_EMA": {
+          "count": 98,
+          "wins": 29,
+          "net_r": -12.64
+        }
+      },
+      "by_session": {
+        "LONDON": {
+          "count": 52,
+          "wins": 11,
+          "net_r": -20.3
+        },
+        "LDN_NY_OVERLAP": {
+          "count": 34,
+          "wins": 14,
+          "net_r": 6.58
+        },
+        "NEW_YORK": {
+          "count": 12,
+          "wins": 4,
+          "net_r": 1.07
+        }
+      },
+      "commission_r_per_trade": 0.02
+    }
+  },
+  "out_of_sample_2026": {
+    "XAUUSD": {
+      "trades": 55,
+      "wins": 23,
+      "losses": 32,
+      "breakevens": 0,
+      "trades_per_week": 1.18,
+      "win_rate_pct": 41.82,
+      "profit_factor": 1.418,
+      "net_r": 11.74,
+      "expectancy_r": 0.2134,
+      "avg_win_r": 1.73,
+      "avg_loss_r": -0.877,
+      "max_dd_r": 11.21,
+      "calmar_r": 1.05,
+      "max_consec_losses": 12,
+      "avg_sl_atr": 1.351,
+      "avg_spread_cost_r": 0.0339,
+      "median_mfe_r": 0.943,
+      "median_mae_r": 0.82,
+      "pct_reaching_1_0r": 49.1,
+      "pct_reaching_1_4r": 45.5,
+      "pct_reaching_1_8r": 29.1,
+      "by_year": {
+        "2026": {
+          "trades": 55,
+          "win_rate_pct": 41.8,
+          "pf": 1.42,
+          "net_r": 11.74
+        }
+      },
+      "by_exit": {
+        "take_profit": {
+          "count": 23,
+          "net_r": 39.79
+        },
+        "stop_loss": {
+          "count": 20,
+          "net_r": -20.4
+        },
+        "sweep_level_invalidated_on_close": {
+          "count": 12,
+          "net_r": -7.64
+        }
+      },
+      "by_zone": {
+        "SWEEP_EMA": {
+          "count": 55,
+          "wins": 23,
+          "net_r": 11.75
+        }
+      },
+      "by_session": {
+        "LDN_NY_OVERLAP": {
+          "count": 25,
+          "wins": 12,
+          "net_r": 8.61
+        },
+        "LONDON": {
+          "count": 25,
+          "wins": 11,
+          "net_r": 7.39
+        },
+        "NEW_YORK": {
+          "count": 5,
+          "wins": 0,
+          "net_r": -4.25
+        }
+      },
+      "commission_r_per_trade": 0.02
+    },
+    "GBPJPY": {
+      "trades": 40,
+      "wins": 10,
+      "losses": 30,
+      "breakevens": 0,
+      "trades_per_week": 0.86,
+      "win_rate_pct": 25.0,
+      "profit_factor": 0.664,
+      "net_r": -8.77,
+      "expectancy_r": -0.2193,
+      "avg_win_r": 1.732,
+      "avg_loss_r": -0.87,
+      "max_dd_r": 12.61,
+      "calmar_r": -0.7,
+      "max_consec_losses": 7,
+      "avg_sl_atr": 1.399,
+      "avg_spread_cost_r": 0.0663,
+      "median_mfe_r": 0.57,
+      "median_mae_r": 0.92,
+      "pct_reaching_1_0r": 35.0,
+      "pct_reaching_1_4r": 25.0,
+      "pct_reaching_1_8r": 10.0,
+      "by_year": {
+        "2026": {
+          "trades": 40,
+          "win_rate_pct": 25.0,
+          "pf": 0.66,
+          "net_r": -8.77
+        }
+      },
+      "by_exit": {
+        "sweep_level_invalidated_on_close": {
+          "count": 13,
+          "net_r": -8.75
+        },
+        "stop_loss": {
+          "count": 17,
+          "net_r": -17.34
+        },
+        "take_profit": {
+          "count": 10,
+          "net_r": 17.3
+        }
+      },
+      "by_zone": {
+        "SWEEP_EMA": {
+          "count": 40,
+          "wins": 10,
+          "net_r": -8.79
+        }
+      },
+      "by_session": {
+        "LONDON": {
+          "count": 22,
+          "wins": 5,
+          "net_r": -6.31
+        },
+        "NEW_YORK": {
+          "count": 6,
+          "wins": 1,
+          "net_r": -2.43
+        },
+        "LDN_NY_OVERLAP": {
+          "count": 12,
+          "wins": 4,
+          "net_r": -0.05
+        }
+      },
+      "commission_r_per_trade": 0.02
+    },
+    "EURUSD": {
+      "trades": 41,
+      "wins": 17,
+      "losses": 24,
+      "breakevens": 0,
+      "trades_per_week": 0.88,
+      "win_rate_pct": 41.46,
+      "profit_factor": 1.49,
+      "net_r": 9.69,
+      "expectancy_r": 0.2364,
+      "avg_win_r": 1.734,
+      "avg_loss_r": -0.824,
+      "max_dd_r": 4.05,
+      "calmar_r": 2.39,
+      "max_consec_losses": 4,
+      "avg_sl_atr": 1.384,
+      "avg_spread_cost_r": 0.0271,
+      "median_mfe_r": 0.697,
+      "median_mae_r": 0.698,
+      "pct_reaching_1_0r": 48.8,
+      "pct_reaching_1_4r": 43.9,
+      "pct_reaching_1_8r": 26.8,
+      "by_year": {
+        "2026": {
+          "trades": 41,
+          "win_rate_pct": 41.5,
+          "pf": 1.49,
+          "net_r": 9.69
+        }
+      },
+      "by_exit": {
+        "take_profit": {
+          "count": 17,
+          "net_r": 29.46
+        },
+        "stop_loss": {
+          "count": 14,
+          "net_r": -14.28
+        },
+        "sweep_level_invalidated_on_close": {
+          "count": 10,
+          "net_r": -5.51
+        }
+      },
+      "by_zone": {
+        "SWEEP_EMA": {
+          "count": 41,
+          "wins": 17,
+          "net_r": 9.67
+        }
+      },
+      "by_session": {
+        "LDN_NY_OVERLAP": {
+          "count": 15,
+          "wins": 11,
+          "net_r": 16.25
+        },
+        "LONDON": {
+          "count": 20,
+          "wins": 6,
+          "net_r": -2.26
+        },
+        "NEW_YORK": {
+          "count": 6,
+          "wins": 0,
+          "net_r": -4.32
+        }
+      },
+      "commission_r_per_trade": 0.02
+    },
+    "GBPUSD": {
+      "trades": 43,
+      "wins": 16,
+      "losses": 27,
+      "breakevens": 0,
+      "trades_per_week": 0.93,
+      "win_rate_pct": 37.21,
+      "profit_factor": 1.268,
+      "net_r": 5.86,
+      "expectancy_r": 0.1364,
+      "avg_win_r": 1.734,
+      "avg_loss_r": -0.81,
+      "max_dd_r": 6.38,
+      "calmar_r": 0.92,
+      "max_consec_losses": 6,
+      "avg_sl_atr": 1.444,
+      "avg_spread_cost_r": 0.046,
+      "median_mfe_r": 1.064,
+      "median_mae_r": 0.795,
+      "pct_reaching_1_0r": 51.2,
+      "pct_reaching_1_4r": 48.8,
+      "pct_reaching_1_8r": 23.3,
+      "by_year": {
+        "2026": {
+          "trades": 43,
+          "win_rate_pct": 37.2,
+          "pf": 1.27,
+          "net_r": 5.86
+        }
+      },
+      "by_exit": {
+        "take_profit": {
+          "count": 16,
+          "net_r": 27.7
+        },
+        "stop_loss": {
+          "count": 15,
+          "net_r": -15.3
+        },
+        "sweep_level_invalidated_on_close": {
+          "count": 12,
+          "net_r": -6.58
+        }
+      },
+      "by_zone": {
+        "SWEEP_EMA": {
+          "count": 43,
+          "wins": 16,
+          "net_r": 5.82
+        }
+      },
+      "by_session": {
+        "LONDON": {
+          "count": 25,
+          "wins": 10,
+          "net_r": 3.69
+        },
+        "NEW_YORK": {
+          "count": 5,
+          "wins": 0,
+          "net_r": -2.37
+        },
+        "LDN_NY_OVERLAP": {
+          "count": 13,
+          "wins": 6,
+          "net_r": 4.5
+        }
+      },
+      "commission_r_per_trade": 0.02
+    }
+  },
+  "full_2024_2026": {
+    "XAUUSD": {
+      "trades": 160,
+      "wins": 61,
+      "losses": 99,
+      "breakevens": 0,
+      "trades_per_week": 1.06,
+      "win_rate_pct": 38.12,
+      "profit_factor": 1.248,
+      "net_r": 21.0,
+      "expectancy_r": 0.1313,
+      "avg_win_r": 1.73,
+      "avg_loss_r": -0.854,
+      "max_dd_r": 11.21,
+      "calmar_r": 1.87,
+      "max_consec_losses": 12,
+      "avg_sl_atr": 1.411,
+      "avg_spread_cost_r": 0.0535,
+      "median_mfe_r": 0.887,
+      "median_mae_r": 0.827,
+      "pct_reaching_1_0r": 46.9,
+      "pct_reaching_1_4r": 43.1,
+      "pct_reaching_1_8r": 26.2,
+      "by_year": {
+        "2024": {
+          "trades": 60,
+          "win_rate_pct": 31.7,
+          "pf": 0.98,
+          "net_r": -0.64
+        },
+        "2025": {
+          "trades": 45,
+          "win_rate_pct": 42.2,
+          "pf": 1.43,
+          "net_r": 9.91
+        },
+        "2026": {
+          "trades": 55,
+          "win_rate_pct": 41.8,
+          "pf": 1.42,
+          "net_r": 11.74
+        }
+      },
+      "by_exit": {
+        "stop_loss": {
+          "count": 54,
+          "net_r": -55.08
+        },
+        "sweep_level_invalidated_on_close": {
+          "count": 45,
+          "net_r": -29.48
+        },
+        "take_profit": {
+          "count": 61,
+          "net_r": 105.54
+        }
+      },
+      "by_zone": {
+        "SWEEP_EMA": {
+          "count": 160,
+          "wins": 61,
+          "net_r": 20.98
+        }
+      },
+      "by_session": {
+        "LONDON": {
+          "count": 68,
+          "wins": 28,
+          "net_r": 17.45
+        },
+        "NEW_YORK": {
+          "count": 19,
+          "wins": 2,
+          "net_r": -10.87
+        },
+        "LDN_NY_OVERLAP": {
+          "count": 73,
+          "wins": 31,
+          "net_r": 14.4
+        }
+      },
+      "commission_r_per_trade": 0.02
+    },
+    "GBPJPY": {
+      "trades": 134,
+      "wins": 43,
+      "losses": 91,
+      "breakevens": 0,
+      "trades_per_week": 0.89,
+      "win_rate_pct": 32.09,
+      "profit_factor": 0.94,
+      "net_r": -4.76,
+      "expectancy_r": -0.0355,
+      "avg_win_r": 1.732,
+      "avg_loss_r": -0.871,
+      "max_dd_r": 20.94,
+      "calmar_r": -0.23,
+      "max_consec_losses": 9,
+      "avg_sl_atr": 1.399,
+      "avg_spread_cost_r": 0.0627,
+      "median_mfe_r": 0.732,
+      "median_mae_r": 0.893,
+      "pct_reaching_1_0r": 45.5,
+      "pct_reaching_1_4r": 36.6,
+      "pct_reaching_1_8r": 14.2,
+      "by_year": {
+        "2024": {
+          "trades": 48,
+          "win_rate_pct": 29.2,
+          "pf": 0.79,
+          "net_r": -6.28
+        },
+        "2025": {
+          "trades": 46,
+          "win_rate_pct": 41.3,
+          "pf": 1.46,
+          "net_r": 10.3
+        },
+        "2026": {
+          "trades": 40,
+          "win_rate_pct": 25.0,
+          "pf": 0.66,
+          "net_r": -8.77
+        }
+      },
+      "by_exit": {
+        "sweep_level_invalidated_on_close": {
+          "count": 42,
+          "net_r": -29.24
+        },
+        "take_profit": {
+          "count": 43,
+          "net_r": 74.39
+        },
+        "stop_loss": {
+          "count": 49,
+          "net_r": -49.98
+        }
+      },
+      "by_zone": {
+        "SWEEP_EMA": {
+          "count": 134,
+          "wins": 43,
+          "net_r": -4.83
+        }
+      },
+      "by_session": {
+        "LONDON": {
+          "count": 64,
+          "wins": 21,
+          "net_r": -2.38
+        },
+        "LDN_NY_OVERLAP": {
+          "count": 47,
+          "wins": 17,
+          "net_r": 2.84
+        },
+        "NEW_YORK": {
+          "count": 23,
+          "wins": 5,
+          "net_r": -5.29
+        }
+      },
+      "commission_r_per_trade": 0.02
+    },
+    "EURUSD": {
+      "trades": 155,
+      "wins": 66,
+      "losses": 89,
+      "breakevens": 0,
+      "trades_per_week": 1.03,
+      "win_rate_pct": 42.58,
+      "profit_factor": 1.492,
+      "net_r": 37.74,
+      "expectancy_r": 0.2435,
+      "avg_win_r": 1.734,
+      "avg_loss_r": -0.862,
+      "max_dd_r": 4.2,
+      "calmar_r": 8.98,
+      "max_consec_losses": 5,
+      "avg_sl_atr": 1.407,
+      "avg_spread_cost_r": 0.0259,
+      "median_mfe_r": 0.954,
+      "median_mae_r": 0.778,
+      "pct_reaching_1_0r": 49.7,
+      "pct_reaching_1_4r": 45.8,
+      "pct_reaching_1_8r": 27.1,
+      "by_year": {
+        "2024": {
+          "trades": 59,
+          "win_rate_pct": 42.4,
+          "pf": 1.45,
+          "net_r": 13.55
+        },
+        "2025": {
+          "trades": 55,
+          "win_rate_pct": 43.6,
+          "pf": 1.53,
+          "net_r": 14.49
+        },
+        "2026": {
+          "trades": 41,
+          "win_rate_pct": 41.5,
+          "pf": 1.49,
+          "net_r": 9.69
+        }
+      },
+      "by_exit": {
+        "stop_loss": {
+          "count": 57,
+          "net_r": -58.14
+        },
+        "take_profit": {
+          "count": 66,
+          "net_r": 114.42
+        },
+        "sweep_level_invalidated_on_close": {
+          "count": 32,
+          "net_r": -18.59
+        }
+      },
+      "by_zone": {
+        "SWEEP_EMA": {
+          "count": 155,
+          "wins": 66,
+          "net_r": 37.69
+        }
+      },
+      "by_session": {
+        "LONDON": {
+          "count": 83,
+          "wins": 29,
+          "net_r": 0.62
+        },
+        "LDN_NY_OVERLAP": {
+          "count": 49,
+          "wins": 31,
+          "net_r": 38.36
+        },
+        "NEW_YORK": {
+          "count": 23,
+          "wins": 6,
+          "net_r": -1.29
+        }
+      },
+      "commission_r_per_trade": 0.02
+    },
+    "GBPUSD": {
+      "trades": 141,
+      "wins": 45,
+      "losses": 96,
+      "breakevens": 0,
+      "trades_per_week": 0.94,
+      "win_rate_pct": 31.91,
+      "profit_factor": 0.92,
+      "net_r": -6.75,
+      "expectancy_r": -0.0479,
+      "avg_win_r": 1.734,
+      "avg_loss_r": -0.883,
+      "max_dd_r": 17.24,
+      "calmar_r": -0.39,
+      "max_consec_losses": 16,
+      "avg_sl_atr": 1.456,
+      "avg_spread_cost_r": 0.048,
+      "median_mfe_r": 0.771,
+      "median_mae_r": 0.898,
+      "pct_reaching_1_0r": 43.3,
+      "pct_reaching_1_4r": 39.7,
+      "pct_reaching_1_8r": 20.6,
+      "by_year": {
+        "2024": {
+          "trades": 51,
+          "win_rate_pct": 25.5,
+          "pf": 0.65,
+          "net_r": -11.89
+        },
+        "2025": {
+          "trades": 47,
+          "win_rate_pct": 34.0,
+          "pf": 0.97,
+          "net_r": -0.73
+        },
+        "2026": {
+          "trades": 43,
+          "win_rate_pct": 37.2,
+          "pf": 1.27,
+          "net_r": 5.86
+        }
+      },
+      "by_exit": {
+        "stop_loss": {
+          "count": 63,
+          "net_r": -64.26
+        },
+        "sweep_level_invalidated_on_close": {
+          "count": 33,
+          "net_r": -20.52
+        },
+        "take_profit": {
+          "count": 45,
+          "net_r": 77.96
+        }
+      },
+      "by_zone": {
+        "SWEEP_EMA": {
+          "count": 141,
+          "wins": 45,
+          "net_r": -6.82
+        }
+      },
+      "by_session": {
+        "LONDON": {
+          "count": 77,
+          "wins": 21,
+          "net_r": -16.61
+        },
+        "LDN_NY_OVERLAP": {
+          "count": 47,
+          "wins": 20,
+          "net_r": 11.08
+        },
+        "NEW_YORK": {
+          "count": 17,
+          "wins": 4,
+          "net_r": -1.3
+        }
+      },
+      "commission_r_per_trade": 0.02
+    }
+  },
+  "stress_1_5x_spread_2024_2026": {
+    "XAUUSD": {
+      "trades": 131,
+      "wins": 49,
+      "losses": 82,
+      "breakevens": 0,
+      "trades_per_week": 0.87,
+      "win_rate_pct": 37.4,
+      "profit_factor": 1.2,
+      "net_r": 14.11,
+      "expectancy_r": 0.1077,
+      "avg_win_r": 1.73,
+      "avg_loss_r": -0.862,
+      "max_dd_r": 11.23,
+      "calmar_r": 1.26,
+      "max_consec_losses": 12,
+      "avg_sl_atr": 1.446,
+      "avg_spread_cost_r": 0.0664,
+      "median_mfe_r": 0.84,
+      "median_mae_r": 0.842,
+      "pct_reaching_1_0r": 46.6,
+      "pct_reaching_1_4r": 42.0,
+      "pct_reaching_1_8r": 22.1,
+      "by_year": {
+        "2024": {
+          "trades": 44,
+          "win_rate_pct": 36.4,
+          "pf": 1.24,
+          "net_r": 5.28
+        },
+        "2025": {
+          "trades": 34,
+          "win_rate_pct": 35.3,
+          "pf": 1.03,
+          "net_r": 0.62
+        },
+        "2026": {
+          "trades": 53,
+          "win_rate_pct": 39.6,
+          "pf": 1.29,
+          "net_r": 8.2
+        }
+      },
+      "by_exit": {
+        "sweep_level_invalidated_on_close": {
+          "count": 35,
+          "net_r": -22.74
+        },
+        "take_profit": {
+          "count": 49,
+          "net_r": 84.77
+        },
+        "stop_loss": {
+          "count": 47,
+          "net_r": -47.94
+        }
+      },
+      "by_zone": {
+        "SWEEP_EMA": {
+          "count": 131,
+          "wins": 49,
+          "net_r": 14.09
+        }
+      },
+      "by_session": {
+        "LONDON": {
+          "count": 53,
+          "wins": 24,
+          "net_r": 19.16
+        },
+        "NEW_YORK": {
+          "count": 16,
+          "wins": 1,
+          "net_r": -11.04
+        },
+        "LDN_NY_OVERLAP": {
+          "count": 62,
+          "wins": 24,
+          "net_r": 5.97
+        }
+      },
+      "commission_r_per_trade": 0.02
+    },
+    "GBPJPY": {
+      "trades": 104,
+      "wins": 32,
+      "losses": 72,
+      "breakevens": 0,
+      "trades_per_week": 0.69,
+      "win_rate_pct": 30.77,
+      "profit_factor": 0.887,
+      "net_r": -7.09,
+      "expectancy_r": -0.0681,
+      "avg_win_r": 1.732,
+      "avg_loss_r": -0.868,
+      "max_dd_r": 17.98,
+      "calmar_r": -0.39,
+      "max_consec_losses": 10,
+      "avg_sl_atr": 1.42,
+      "avg_spread_cost_r": 0.0799,
+      "median_mfe_r": 0.681,
+      "median_mae_r": 0.9,
+      "pct_reaching_1_0r": 45.2,
+      "pct_reaching_1_4r": 35.6,
+      "pct_reaching_1_8r": 18.3,
+      "by_year": {
+        "2024": {
+          "trades": 37,
+          "win_rate_pct": 21.6,
+          "pf": 0.53,
+          "net_r": -12.12
+        },
+        "2025": {
+          "trades": 38,
+          "win_rate_pct": 44.7,
+          "pf": 1.68,
+          "net_r": 11.9
+        },
+        "2026": {
+          "trades": 29,
+          "win_rate_pct": 24.1,
+          "pf": 0.64,
+          "net_r": -6.87
+        }
+      },
+      "by_exit": {
+        "stop_loss": {
+          "count": 38,
+          "net_r": -38.76
+        },
+        "take_profit": {
+          "count": 32,
+          "net_r": 55.4
+        },
+        "sweep_level_invalidated_on_close": {
+          "count": 34,
+          "net_r": -23.72
+        }
+      },
+      "by_zone": {
+        "SWEEP_EMA": {
+          "count": 104,
+          "wins": 32,
+          "net_r": -7.08
+        }
+      },
+      "by_session": {
+        "LONDON": {
+          "count": 45,
+          "wins": 14,
+          "net_r": -3.01
+        },
+        "LDN_NY_OVERLAP": {
+          "count": 37,
+          "wins": 13,
+          "net_r": 0.53
+        },
+        "NEW_YORK": {
+          "count": 22,
+          "wins": 5,
+          "net_r": -4.6
+        }
+      },
+      "commission_r_per_trade": 0.02
+    },
+    "EURUSD": {
+      "trades": 154,
+      "wins": 65,
+      "losses": 89,
+      "breakevens": 0,
+      "trades_per_week": 1.02,
+      "win_rate_pct": 42.21,
+      "profit_factor": 1.465,
+      "net_r": 35.75,
+      "expectancy_r": 0.2322,
+      "avg_win_r": 1.733,
+      "avg_loss_r": -0.864,
+      "max_dd_r": 4.18,
+      "calmar_r": 8.54,
+      "max_consec_losses": 5,
+      "avg_sl_atr": 1.426,
+      "avg_spread_cost_r": 0.0376,
+      "median_mfe_r": 0.88,
+      "median_mae_r": 0.792,
+      "pct_reaching_1_0r": 48.1,
+      "pct_reaching_1_4r": 45.5,
+      "pct_reaching_1_8r": 28.6,
+      "by_year": {
+        "2024": {
+          "trades": 59,
+          "win_rate_pct": 42.4,
+          "pf": 1.45,
+          "net_r": 13.45
+        },
+        "2025": {
+          "trades": 54,
+          "win_rate_pct": 42.6,
+          "pf": 1.47,
+          "net_r": 12.68
+        },
+        "2026": {
+          "trades": 41,
+          "win_rate_pct": 41.5,
+          "pf": 1.49,
+          "net_r": 9.62
+        }
+      },
+      "by_exit": {
+        "stop_loss": {
+          "count": 57,
+          "net_r": -58.14
+        },
+        "take_profit": {
+          "count": 65,
+          "net_r": 112.65
+        },
+        "sweep_level_invalidated_on_close": {
+          "count": 32,
+          "net_r": -18.75
+        }
+      },
+      "by_zone": {
+        "SWEEP_EMA": {
+          "count": 154,
+          "wins": 65,
+          "net_r": 35.76
+        }
+      },
+      "by_session": {
+        "LONDON": {
+          "count": 82,
+          "wins": 28,
+          "net_r": -1.16
+        },
+        "LDN_NY_OVERLAP": {
+          "count": 49,
+          "wins": 31,
+          "net_r": 38.27
+        },
+        "NEW_YORK": {
+          "count": 23,
+          "wins": 6,
+          "net_r": -1.36
+        }
+      },
+      "commission_r_per_trade": 0.02
+    },
+    "GBPUSD": {
+      "trades": 124,
+      "wins": 37,
+      "losses": 87,
+      "breakevens": 0,
+      "trades_per_week": 0.82,
+      "win_rate_pct": 29.84,
+      "profit_factor": 0.839,
+      "net_r": -12.3,
+      "expectancy_r": -0.0992,
+      "avg_win_r": 1.733,
+      "avg_loss_r": -0.878,
+      "max_dd_r": 18.09,
+      "calmar_r": -0.68,
+      "max_consec_losses": 12,
+      "avg_sl_atr": 1.472,
+      "avg_spread_cost_r": 0.0628,
+      "median_mfe_r": 0.686,
+      "median_mae_r": 0.907,
+      "pct_reaching_1_0r": 41.1,
+      "pct_reaching_1_4r": 37.1,
+      "pct_reaching_1_8r": 16.9,
+      "by_year": {
+        "2024": {
+          "trades": 38,
+          "win_rate_pct": 23.7,
+          "pf": 0.6,
+          "net_r": -10.33
+        },
+        "2025": {
+          "trades": 47,
+          "win_rate_pct": 31.9,
+          "pf": 0.88,
+          "net_r": -3.52
+        },
+        "2026": {
+          "trades": 39,
+          "win_rate_pct": 33.3,
+          "pf": 1.07,
+          "net_r": 1.55
+        }
+      },
+      "by_exit": {
+        "stop_loss": {
+          "count": 56,
+          "net_r": -57.12
+        },
+        "sweep_level_invalidated_on_close": {
+          "count": 31,
+          "net_r": -19.29
+        },
+        "take_profit": {
+          "count": 37,
+          "net_r": 64.09
+        }
+      },
+      "by_zone": {
+        "SWEEP_EMA": {
+          "count": 124,
+          "wins": 37,
+          "net_r": -12.32
+        }
+      },
+      "by_session": {
+        "LONDON": {
+          "count": 60,
+          "wins": 14,
+          "net_r": -19.18
+        },
+        "LDN_NY_OVERLAP": {
+          "count": 47,
+          "wins": 20,
+          "net_r": 11.03
+        },
+        "NEW_YORK": {
+          "count": 17,
+          "wins": 3,
+          "net_r": -4.17
+        }
+      },
+      "commission_r_per_trade": 0.02
+    }
+  },
+  "portfolio_3sym": {
+    "in_sample": {
+      "n": 313,
+      "wr": 38.3,
+      "pf": 1.248,
+      "net_r": 41.33,
+      "exp_r": 0.1321,
+      "max_dd": 13.69
+    },
+    "out_of_sample_2026": {
+      "n": 136,
+      "wr": 36.8,
+      "pf": 1.171,
+      "net_r": 12.65,
+      "exp_r": 0.093,
+      "max_dd": 8.4
+    }
+  },
+  "portfolio_4sym": {
+    "in_sample_2024_2025": {
+      "n": 411,
+      "wr": 36.3,
+      "pf": 1.125,
+      "net_r": 28.72,
+      "exp_r": 0.0699,
+      "max_dd": 18.47
+    },
+    "out_of_sample_2026": {
+      "n": 179,
+      "wr": 36.9,
+      "pf": 1.193,
+      "net_r": 18.52,
+      "exp_r": 0.1034,
+      "max_dd": 10.09
+    },
+    "full_2024_2026": {
+      "n": 590,
+      "wr": 36.4,
+      "pf": 1.145,
+      "net_r": 47.23,
+      "exp_r": 0.0801,
+      "max_dd": 18.47
+    },
+    "stress_1_5x_spread": {
+      "n": 513,
+      "wr": 35.7,
+      "pf": 1.106,
+      "net_r": 30.48,
+      "exp_r": 0.0594,
+      "max_dd": 18.73
+    }
+  }
+}

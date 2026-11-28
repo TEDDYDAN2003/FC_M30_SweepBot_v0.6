@@ -1,0 +1,372 @@
+# =============================================================================
+# FC M30 Pullback Liquidity-Sweep + EMA 9/21 MT5 Bot & Web Journal (v0.6.0)
+# Exness Real-Tick Validated M30 Configuration
+# =============================================================================
+# SAFETY:
+#   - Default run.mode is "paper" (zero broker orders sent).
+#   - Copy to config.demo.local.yaml and set run.mode: demo to trade on MT5 DEMO.
+#   - Live edits from http://127.0.0.1:8765/ are written atomically to the
+#     sibling file `config.journal.overrides.json` — this YAML is never overwritten.
+# =============================================================================
+
+run:
+  mode: paper                     # "paper" (observer only) | "demo" (MT5 DEMO only)
+  poll_seconds: 1.5               # Idle poll interval (seconds)
+  fast_poll_seconds: 0.5          # Active monitoring interval while managing open positions
+  market_close_timezone: America/New_York
+
+mt5:
+  # Optional explicit terminal64.exe path on Windows (empty = auto-detect active terminal)
+  terminal_path: ""
+
+safety:
+  # Enforce USD Hedging DEMO account before sending any order (strongly recommended for batch entries)
+  require_usd_hedging_demo: true
+  # Create this file (or click Emergency Kill Switch in the Web Journal) to flatten all bot positions
+  emergency_flatten_hotkey_file: KILL_SWITCH
+
+journal:
+  # Loopback-only local web journal & control desk (opens at http://127.0.0.1:8765/)
+  host: "127.0.0.1"
+  port: 8765
+  poll_seconds: 2.0               # Real-time MT5 deal & open-position sync interval
+  backfill_days: 30               # History backfill window on first journal sync
+  data_dir: "data/journal"        # SQLite checkpoint + atomic tickets.csv & setups.csv
+  overrides_file: "config.journal.overrides.json"
+
+sessions:
+  # Default session schedule (applies unless a symbol overrides use_session_filter):
+  #   - XAUUSD overrides use_session_filter: false (24h validated on Exness M30)
+  #   - EURUSD & AUDUSD override use_session_filter: true (London + NY validated)
+  maintenance_start: "23:45"      # Broker daily rollover maintenance start (America/New_York)
+  maintenance_end: "01:05"        # Broker daily rollover maintenance end (America/New_York)
+  rollover_blackout:
+    start: "21:55"
+    end: "23:05"
+    tz: "UTC"
+  trading_sessions:
+    enabled: true
+    allowed_sessions: ["LONDON", "LDN_NY_OVERLAP", "NEW_YORK"]
+    london_start: "08:00"         # Europe/London (DST-aware)
+    london_end: "16:30"
+    ny_start: "08:00"             # America/New_York (DST-aware)
+    ny_end: "17:00"
+    asia_start_utc: "00:00"
+    asia_end_utc: "07:00"
+
+strategy:
+  # Default checked symbols on fresh start (both Exness M30 validated):
+  # Toggle any symbol on/off in the Web Journal checklist at http://127.0.0.1:8765/
+  enabled:
+    - XAUUSD
+    - EURUSD
+
+  # Validated M30 Pullback Liquidity-Sweep engine
+  timeframes:
+    - M30
+  entry_mode: sweep_reaction
+  magic: 26112840
+
+  indicator:
+    ema_fast: 9
+    ema_slow: 21
+    ema_macro: 50
+    atr_period: 14
+    adx_period: 14
+    min_adx: 14.0
+    bb_period: 20
+    bb_dev: 2.0
+    kc_mult: 1.5
+    swing_depth: 3
+    require_macro_align: false
+
+  # Default M30 Sweep-Reaction parameters (individual symbols override below)
+  sweep_reaction:
+    sweep_lookback_bars: 10
+    min_wick_ratio: 0.35
+    min_range_atr: 0.60
+    require_ema_zone_touch: true
+    ema9_touch_tol_atr: 0.15
+    ema21_close_tol_atr: 0.50
+    require_trend_candle_color: false
+    require_h4_alignment: true
+    max_spread_atr: 0.16
+    cooldown_bars: 4
+
+  fibonacci:
+    enabled: true
+    major_swing_lookback: 40
+    min_major_leg_atr: 3.0
+    pullback_min: 0.15
+    pullback_max: 0.786
+    allow_if_no_major_leg: true
+
+  top_down:
+    htf_timeframe: AUTO
+    require_htf_alignment: false
+    block_htf_opposite_extreme_pd: false
+
+  smc:
+    enabled: true
+    lookback_bars: 80
+    min_fvg_atr: 0.12
+    ob_disp_atr: 1.15
+    ob_lookback: 6
+    eq_level_tol_atr: 0.15
+    sweep_recent_bars: 6
+    block_ranging_regime: true
+    ranging_max_overlap_ratio: 0.72
+    max_recent_choch_flips: 2
+    choch_whipsaw_window_bars: 18
+    reversal_window_bars: 8
+    allow_reversal_entries: true
+    block_opposing_ob: true
+    min_room_to_opposing_ob_atr: 0.55
+    block_opposing_fvg: false
+    zone_touch_tol_atr: 0.25
+    enable_ob_reaction_bridge: true
+    ob_bridge_max_dist_ema_atr: 1.0
+    max_pullback_bars_after_extreme: 5
+    climax_absorption_wick_ratio: 0.40
+    prior_opposing_disp_atr: 1.25
+    premium_discount:
+      enabled: true
+      buy_max_pd: 0.50
+      sell_min_pd: 0.50
+      continuation_buy_max_pd: 0.72
+      continuation_sell_min_pd: 0.28
+      min_room_to_extreme_pd: 0.18
+      swing_fallback_lookback: 40
+      min_range_atr: 1.5
+
+  mode4_refinement:
+    mode: confluence
+    recent_signal_bars: 3
+    min_confluence_score: 1
+    min_wick_ratio: 0.35
+    min_body_atr: 0.18
+    max_spike_atr: 3.20
+    max_prior_same_dir: 1
+
+  line_reaction:
+    touch_tol_atr: 0.25
+    max_close_from_ema_atr: 1.85
+    min_ema_sep_atr: 0.12
+    enable_ema21_second_line: true
+    ltf_timeframe: AUTO
+    mid_ltf_timeframe: AUTO
+    late_candle_wait_frac: 0.22
+    next_bar_inspect_frac: 0.28
+    early_confirm_window_frac: 0.75
+    min_reject_move_atr: 0.08
+    require_ltf_momentum: true
+    require_ltf_structure_guard: true
+    ltf_swing_depth: 2
+    block_ltf_squeeze: true
+    min_rejection_wick_ratio: 0.30
+    cooldown_bars: 2
+
+  risk:
+    sl_mode: sweep_wick_invalidation
+    sl_buffer_atr: 0.20
+    min_sl_atr: 0.50
+    max_ema9_sl_atr: 1.80
+    max_sl_atr: 3.00
+    tp_mode: rr
+    tp_rr: 2.25
+    min_tp_rr: 1.15
+    max_tp_rr: 2.50
+    early_exit_on_sweep_failure: true
+    sweep_failure_buffer_atr: 0.10
+    early_exit_on_ema9_disrespect: true
+    early_exit_on_ema21_disrespect: true
+    fakeout_mfe_atr: 0.30
+    fakeout_snapback_atr: 0.15
+    exit_on_choch: true
+    breakeven_rr: 1.0
+
+  limits:
+    # max_positions_per_lane = 1 means 1 active signal batch per (symbol, M30) lane.
+    # Each signal executes `batch_count` (1..20) tickets simultaneously.
+    max_positions_per_lane: 1
+    max_total_positions: 30
+    daily_loss_usd: 0.0
+    max_quote_age_s: 5.0
+    deviation_points: 20
+
+  # ===========================================================================
+  # Multi-Symbol Catalogue (Shown as an interactive checklist in the Web Journal)
+  # ===========================================================================
+  # Each symbol can set its own:
+  #   - lots (per entry ticket)
+  #   - batch_count (1..20 tickets fired simultaneously per M30 signal)
+  #   - use_session_filter (false = 24h; true = London + NY)
+  #   - sweep_lookback_bars, tp_rr, breakeven_rr
+  symbols:
+    XAUUSD:
+      aliases: ["XAUUSDm", "GOLD", "GOLDm", "XAUUSD.a", "XAUUSD.pro"]
+      lots: 0.02
+      batch_count: 1
+      target_usd: 25.0
+      pip_size: 0.01
+      max_spread: 0.65
+      use_session_filter: false
+      sweep_lookback_bars: 10
+      tp_rr: 2.25
+      breakeven_rr: 1.0
+      validation_tier: VALIDATED
+      notes: "Exness M30 Validated (24h, H4=ON, LB=10, TP=2.25R, BE=1.0R; Train PF 1.39, +$5,745)"
+
+    EURUSD:
+      aliases: ["EURUSDm", "EURUSD.a", "EURUSD.pro"]
+      lots: 0.05
+      batch_count: 1
+      target_usd: 15.0
+      pip_size: 0.0001
+      max_spread: 0.00025
+      use_session_filter: true
+      sweep_lookback_bars: 12
+      tp_rr: 1.75
+      breakeven_rr: 0.0
+      validation_tier: VALIDATED
+      notes: "Exness M30 Validated Run E (London+NY, H4=ON, LB=12, TP=1.75R; Train PF 1.60 | 2026 Fwd PF 1.36)"
+
+    AUDUSD:
+      aliases: ["AUDUSDm", "AUDUSD.a", "AUDUSD.pro"]
+      lots: 0.05
+      batch_count: 1
+      target_usd: 15.0
+      pip_size: 0.0001
+      max_spread: 0.00030
+      use_session_filter: true
+      sweep_lookback_bars: 12
+      tp_rr: 1.75
+      breakeven_rr: 0.0
+      validation_tier: OPTIONAL
+      notes: "Optional Exness M30 Diversifier (London+NY, H4=ON, LB=12, TP=1.75R; Train PF 1.28)"
+
+    USDCAD:
+      aliases: ["USDCADm", "USDCAD.a", "USDCAD.pro"]
+      lots: 0.05
+      batch_count: 1
+      target_usd: 15.0
+      pip_size: 0.0001
+      max_spread: 0.00035
+      use_session_filter: true
+      sweep_lookback_bars: 12
+      tp_rr: 1.75
+      breakeven_rr: 0.0
+      validation_tier: EXPERIMENTAL
+      notes: "Experimental FX major — run MT5 Strategy Tester before enabling on real capital"
+
+    EURJPY:
+      aliases: ["EURJPYm", "EURJPY.a", "EURJPY.pro"]
+      lots: 0.05
+      batch_count: 1
+      target_usd: 15.0
+      pip_size: 0.01
+      max_spread: 0.04
+      use_session_filter: true
+      sweep_lookback_bars: 12
+      tp_rr: 1.75
+      breakeven_rr: 0.0
+      validation_tier: EXPERIMENTAL
+      notes: "Experimental JPY cross — verify broker spread before enabling"
+
+    US30:
+      aliases: ["US30m", "US30Cash", "DJ30", "WS30"]
+      lots: 0.10
+      batch_count: 1
+      target_usd: 25.0
+      pip_size: 1.0
+      max_spread: 5.0
+      use_session_filter: true
+      sweep_lookback_bars: 10
+      tp_rr: 2.0
+      breakeven_rr: 1.0
+      validation_tier: EXPERIMENTAL
+      notes: "Experimental US30 index — verify broker lot step in preflight first"
+
+    NAS100:
+      aliases: ["USTECm", "USTEC", "NAS100m", "US100", "US100Cash"]
+      lots: 0.10
+      batch_count: 1
+      target_usd: 25.0
+      pip_size: 1.0
+      max_spread: 4.0
+      use_session_filter: true
+      sweep_lookback_bars: 10
+      tp_rr: 2.0
+      breakeven_rr: 1.0
+      validation_tier: EXPERIMENTAL
+      notes: "Experimental Nasdaq index — verify broker lot step in preflight first"
+
+    BTCUSD:
+      aliases: ["BTCUSDm", "BTCUSD.a"]
+      lots: 0.01
+      batch_count: 1
+      target_usd: 25.0
+      pip_size: 1.0
+      max_spread: 50.0
+      use_session_filter: false
+      sweep_lookback_bars: 10
+      tp_rr: 2.0
+      breakeven_rr: 1.0
+      validation_tier: EXPERIMENTAL
+      notes: "Experimental 24/7 crypto — high volatility, test in Shadow mode first"
+
+    GBPUSD:
+      aliases: ["GBPUSDm", "GBPUSD.a", "GBPUSD.pro"]
+      lots: 0.05
+      batch_count: 1
+      target_usd: 15.0
+      pip_size: 0.0001
+      max_spread: 0.00030
+      use_session_filter: true
+      sweep_lookback_bars: 12
+      tp_rr: 1.75
+      breakeven_rr: 0.0
+      validation_tier: RETIRED
+      notes: "RETIRED on Exness/Dukascopy M30 (-6.75R) — unchecked by default"
+
+    USDJPY:
+      aliases: ["USDJPYm", "USDJPY.a", "USDJPY.pro"]
+      lots: 0.05
+      batch_count: 1
+      target_usd: 15.0
+      pip_size: 0.01
+      max_spread: 0.03
+      use_session_filter: true
+      sweep_lookback_bars: 12
+      tp_rr: 1.75
+      breakeven_rr: 0.0
+      validation_tier: RETIRED
+      notes: "RETIRED on Exness M30 — unchecked by default"
+
+    GBPJPY:
+      aliases: ["GBPJPYm", "GBPJPY.a", "GBPJPY.pro"]
+      lots: 0.05
+      batch_count: 1
+      target_usd: 15.0
+      pip_size: 0.01
+      max_spread: 0.04
+      use_session_filter: true
+      sweep_lookback_bars: 12
+      tp_rr: 1.75
+      breakeven_rr: 0.0
+      validation_tier: RETIRED
+      notes: "RETIRED on Dukascopy M30 (-4.76R) — unchecked by default"
+
+    XAGUSD:
+      aliases: ["XAGUSDm", "SILVER", "SILVERm"]
+      lots: 0.05
+      batch_count: 1
+      target_usd: 15.0
+      pip_size: 0.001
+      max_spread: 0.04
+      use_session_filter: false
+      sweep_lookback_bars: 10
+      tp_rr: 2.0
+      breakeven_rr: 1.0
+      validation_tier: RETIRED
+      notes: "RETIRED on Exness M30 — unchecked by default"

@@ -1,0 +1,558 @@
+"""End-to-end tests for v0.6.0 M30 batch execution, hot-reload overrides, SQLite MT5 journal & HTTP API."""
+
+from __future__ import annotations
+
+import csv
+from datetime import datetime, timezone
+from http.server import ThreadingHTTPServer
+import json
+from pathlib import Path
+import threading
+import time
+from types import SimpleNamespace
+from urllib.request import Request, urlopen
+
+import pytest
+
+from lrbot.config import load_config
+from lrbot.desk import Desk, make_batch_comment, parse_batch_comment, resolve_symbols
+from lrbot.journal_db import JournalStore
+from lrbot.journal_server import JournalService, make_handler
+from lrbot.overrides import JournalOverrides, SymbolOverride, apply_overrides, load_effective_config, save_overrides
+from lrbot.strategy import StrategyDecision
+from lrbot.terminal import run_scanner
+
+
+def _sym_info(name: str, *, tick: float = 0.01, digits: int = 2, vmin: float = 0.01, vmax: float = 100.0, vstep: float = 0.01):
+    return SimpleNamespace(
+        name=name,
+        trade_tick_size=tick,
+        point=tick,
+        digits=digits,
+        trade_stops_level=10,
+        trade_freeze_level=0,
+        volume_min=vmin,
+        volume_max=vmax,
+        volume_step=vstep,
+        trade_mode=4,
+        filling_mode=1,
+    )
+
+
+class RichMockMT5:
+    ACCOUNT_TRADE_MODE_DEMO = 0
+    ACCOUNT_TRADE_MODE_CONTEST = 1
+    ACCOUNT_TRADE_MODE_REAL = 2
+    ACCOUNT_MARGIN_MODE_RETAIL_NETTING = 0
+    ACCOUNT_MARGIN_MODE_EXCHANGE = 1
+    ACCOUNT_MARGIN_MODE_RETAIL_HEDGING = 2
+    SYMBOL_TRADE_MODE_DISABLED = 0
+    SYMBOL_TRADE_MODE_LONGONLY = 1
+    SYMBOL_TRADE_MODE_SHORTONLY = 2
+    SYMBOL_TRADE_MODE_CLOSEONLY = 3
+    SYMBOL_TRADE_MODE_FULL = 4
+    ORDER_FILLING_FOK = 0
+    ORDER_FILLING_IOC = 1
+    ORDER_FILLING_RETURN = 2
+    ORDER_TYPE_BUY = 0
+    ORDER_TYPE_SELL = 1
+    ORDER_TIME_GTC = 0
+    POSITION_TYPE_BUY = 0
+    POSITION_TYPE_SELL = 1
+    TRADE_ACTION_DEAL = 1
+    TRADE_ACTION_SLTP = 6
+    TRADE_RETCODE_DONE = 10009
+    DEAL_ENTRY_IN = 0
+    DEAL_ENTRY_OUT = 1
+    DEAL_ENTRY_INOUT = 2
+    DEAL_ENTRY_OUT_BY = 3
+    TIMEFRAME_M1 = 1
+    TIMEFRAME_M5 = 5
+    TIMEFRAME_M15 = 15
+    TIMEFRAME_M30 = 30
+    TIMEFRAME_H1 = 60
+    TIMEFRAME_H4 = 240
+
+    def __init__(self) -> None:
+        self._acct = SimpleNamespace(
+            login=90012345,
+            server="Exness-MT5Trial8",
+            name="Exness M30 Demo",
+            currency="USD",
+            balance=10000.0,
+            equity=10045.0,
+            profit=45.0,
+            margin=120.0,
+            margin_free=9925.0,
+            leverage=500,
+            trade_mode=self.ACCOUNT_TRADE_MODE_DEMO,
+            margin_mode=self.ACCOUNT_MARGIN_MODE_RETAIL_HEDGING,
+            trade_allowed=True,
+            trade_expert=True,
+        )
+        self._infos = {
+            "XAUUSDm": _sym_info("XAUUSDm", tick=0.01, digits=2),
+            "EURUSDm": _sym_info("EURUSDm", tick=0.00001, digits=5),
+            "AUDUSDm": _sym_info("AUDUSDm", tick=0.00001, digits=5),
+        }
+        now_ms = int(time.time() * 1000)
+        self._ticks = {
+            "XAUUSDm": SimpleNamespace(bid=3250.00, ask=3250.20, time_msc=now_ms),
+            "EURUSDm": SimpleNamespace(bid=1.10500, ask=1.10510, time_msc=now_ms),
+            "AUDUSDm": SimpleNamespace(bid=0.66500, ask=0.66512, time_msc=now_ms),
+        }
+        self._rates: dict[tuple[str, int], list[dict]] = {}
+        self.positions: list[Any] = []
+        self.deals: list[Any] = []
+        self.sent_requests: list[dict] = []
+        self._next_ticket = 50000
+        self._next_deal = 80000
+
+    def initialize(self, **kwargs):
+        return True
+
+    def shutdown(self):
+        return True
+
+    def last_error(self):
+        return (1, "ok")
+
+    def account_info(self):
+        return self._acct
+
+    def terminal_info(self):
+        return SimpleNamespace(connected=True, trade_allowed=True)
+
+    def symbols_get(self):
+        return list(self._infos.values())
+
+    def symbol_select(self, name, enable=True):
+        return name in self._infos
+
+    def symbol_info(self, name):
+        return self._infos.get(name)
+
+    def symbol_info_tick(self, name):
+        return self._ticks.get(name)
+
+    def copy_rates_from_pos(self, symbol, tf_const, start, count):
+        return self._rates.get((symbol, tf_const), [])[-count:]
+
+    def positions_get(self):
+        return tuple(self.positions)
+
+    def orders_get(self):
+        return ()
+
+    def history_deals_get(self, *args, **kwargs):
+        if "position" in kwargs:
+            pid = int(kwargs["position"])
+            return tuple(d for d in self.deals if int(d.position_id) == pid)
+        return tuple(self.deals)
+
+    def order_calc_profit(self, otype, symbol, lots, entry, exit_px):
+        mult = 100.0 if "XAU" in symbol else 100000.0
+        sign = 1.0 if otype == self.ORDER_TYPE_BUY else -1.0
+        return round(sign * (exit_px - entry) * lots * mult, 2)
+
+    def order_send(self, req):
+        self.sent_requests.append(dict(req))
+        if req["action"] == self.TRADE_ACTION_DEAL:
+            if "position" in req:
+                pid = int(req["position"])
+                self.positions = [p for p in self.positions if int(p.ticket) != pid]
+                return SimpleNamespace(retcode=self.TRADE_RETCODE_DONE, order=pid, deal=self._next_deal, price=req["price"], comment="closed")
+            self._next_ticket += 1
+            self._next_deal += 1
+            t = self._next_ticket
+            p_type = self.POSITION_TYPE_BUY if req["type"] == self.ORDER_TYPE_BUY else self.POSITION_TYPE_SELL
+            now_s = int(time.time())
+            self.positions.append(
+                SimpleNamespace(
+                    ticket=t,
+                    symbol=req["symbol"],
+                    type=p_type,
+                    volume=req["volume"],
+                    price_open=req["price"],
+                    price_current=req["price"],
+                    sl=req["sl"],
+                    tp=req["tp"],
+                    profit=0.0,
+                    swap=0.0,
+                    magic=req["magic"],
+                    comment=req["comment"],
+                    time=now_s,
+                )
+            )
+            self.deals.append(
+                SimpleNamespace(
+                    ticket=self._next_deal,
+                    order=t,
+                    position_id=t,
+                    symbol=req["symbol"],
+                    magic=req["magic"],
+                    entry=self.DEAL_ENTRY_IN,
+                    type=req["type"],
+                    volume=req["volume"],
+                    price=req["price"],
+                    profit=0.0,
+                    commission=-0.35,
+                    swap=0.0,
+                    fee=0.0,
+                    reason=3,
+                    time=now_s,
+                    comment=req["comment"],
+                )
+            )
+            return SimpleNamespace(retcode=self.TRADE_RETCODE_DONE, order=t, deal=self._next_deal, price=req["price"], comment="filled")
+        return SimpleNamespace(retcode=self.TRADE_RETCODE_DONE, comment="ok")
+
+    def close_position_with_deal(self, ticket: int, exit_px: float, *, close_vol: float | None = None, reason: int = 5, close_time: int | None = None):
+        pos = next(p for p in self.positions if int(p.ticket) == ticket)
+        vol = float(close_vol if close_vol is not None else pos.volume)
+        side = 1 if pos.type == self.POSITION_TYPE_BUY else -1
+        gross = self.order_calc_profit(self.ORDER_TYPE_BUY if side == 1 else self.ORDER_TYPE_SELL, pos.symbol, vol, pos.price_open, exit_px)
+        self._next_deal += 1
+        ct = int(close_time if close_time is not None else time.time() + 120)
+        self.deals.append(
+            SimpleNamespace(
+                ticket=self._next_deal,
+                order=self._next_deal,
+                position_id=ticket,
+                symbol=pos.symbol,
+                magic=pos.magic,
+                entry=self.DEAL_ENTRY_OUT,
+                type=self.ORDER_TYPE_SELL if side == 1 else self.ORDER_TYPE_BUY,
+                volume=vol,
+                price=exit_px,
+                profit=gross,
+                commission=-0.35,
+                swap=-0.10,
+                fee=0.0,
+                reason=reason,
+                time=ct,
+                comment="[tp]" if reason == 5 else "[sl]",
+            )
+        )
+        rem = round(float(pos.volume) - vol, 8)
+        if rem <= 1e-6:
+            self.positions = [p for p in self.positions if int(p.ticket) != ticket]
+        else:
+            pos.volume = rem
+
+
+def test_per_symbol_m30_config_and_overrides(tmp_path: Path):
+    repo_cfg = Path(__file__).resolve().parents[1] / "config.yaml"
+    cfg = load_config(repo_cfg)
+    assert cfg.strategy.entry_mode == "sweep_reaction"
+    assert cfg.strategy.timeframes == ["M30"]
+    assert cfg.strategy.enabled == ["XAUUSD", "EURUSD"]
+
+    # Exness per-symbol overrides verified
+    xau_strat = cfg.strategy.for_symbol("XAUUSD")
+    eur_strat = cfg.strategy.for_symbol("EURUSD")
+    assert xau_strat.sweep_reaction.sweep_lookback_bars == 10
+    assert xau_strat.risk.tp_rr == 2.25
+    assert xau_strat.risk.breakeven_rr == 1.0
+    assert cfg.sessions_for_symbol("XAUUSD").trading_sessions.enabled is False
+    assert eur_strat.sweep_reaction.sweep_lookback_bars == 12
+    assert eur_strat.risk.tp_rr == 1.75
+    assert eur_strat.risk.breakeven_rr == 0.0
+    assert cfg.sessions_for_symbol("EURUSD").trading_sessions.enabled is True
+
+    # Sibling overrides save/apply without touching YAML
+    ov_path = tmp_path / "config.journal.overrides.json"
+    ov = JournalOverrides(
+        enabled_symbols=["XAUUSD", "EURUSD", "AUDUSD"],
+        max_total_positions=25,
+        daily_loss_usd=400.0,
+        symbols={
+            "XAUUSD": SymbolOverride(lots=0.03, batch_count=5),
+            "EURUSD": SymbolOverride(lots=0.08, batch_count=3),
+        },
+    )
+    save_overrides(ov_path, ov, cfg)
+    eff = apply_overrides(cfg, ov)
+    assert eff.strategy.enabled == ["XAUUSD", "EURUSD", "AUDUSD"]
+    assert eff.strategy.symbols["XAUUSD"].lots == 0.03
+    assert eff.strategy.symbols["XAUUSD"].batch_count == 5
+    assert eff.strategy.symbols["EURUSD"].batch_count == 3
+    assert eff.strategy.limits.max_total_positions == 25
+    assert eff.strategy.limits.daily_loss_usd == 400.0
+
+    # Fail-closed on empty checklist
+    with pytest.raises(ValueError, match="at least 1 symbol"):
+        save_overrides(ov_path, JournalOverrides(enabled_symbols=[]), cfg)
+
+
+def test_five_entry_batch_execution_and_realtime_sqlite_journal(tmp_path: Path):
+    repo_cfg = Path(__file__).resolve().parents[1] / "config.yaml"
+    cfg = load_config(repo_cfg).model_copy(deep=True)
+    cfg.run.mode = "demo"
+    cfg.sessions.maintenance_start = None
+    cfg.sessions.maintenance_end = None
+    cfg.sessions.rollover_blackout = None
+    cfg.strategy.symbols["XAUUSD"].lots = 0.02
+    cfg.strategy.symbols["XAUUSD"].batch_count = 5
+    cfg.strategy.limits.max_total_positions = 20
+
+    mt = RichMockMT5()
+    now_s = float(int(datetime(2026, 6, 10, 14, 0, tzinfo=timezone.utc).timestamp()))
+    mt._ticks["XAUUSDm"] = SimpleNamespace(bid=3250.00, ask=3250.20, time_msc=int(now_s * 1000))
+
+    resolved = resolve_symbols(mt, cfg, ["XAUUSD"])
+    desk = Desk(mt, cfg, resolved, (90012345, "Exness-MT5Trial8"), tmp_path / "rt", armed=True)
+
+    decision = StrategyDecision(
+        action="ENTER",
+        side=1,
+        zone="SWEEP_EMA",
+        timing_branch="m30_sweep_close",
+        reason="sweep_buy_confirmed",
+        touch_extreme=3244.00,
+        ema_fast_live=3249.50,
+        ema_slow_live=3247.00,
+        atr=5.0,
+        sweep_level=3245.50,
+        session="LDN_NY_OVERLAP",
+    )
+
+    # Execute 1 signal -> MUST place 5 separate market orders with compact LR6 comments!
+    bar_t = int(now_s)
+    plan = desk.execute_entry("XAUUSDm", "M30", decision, bar_t, now_s, [])
+    assert plan is not None
+    assert len(mt.sent_requests) == 5
+    assert len(mt.positions) == 5
+    assert len(desk.tracked) == 5
+
+    comments = [r["comment"] for r in mt.sent_requests]
+    assert all(len(c) <= 31 for c in comments)
+    assert comments[0].endswith("_1of5")
+    assert comments[4].endswith("_5of5")
+    parsed0 = parse_batch_comment(comments[0])
+    assert parsed0["tf"] == "M30" and parsed0["batch_index"] == 1 and parsed0["batch_size"] == 5
+
+    batch_ids = {tp.batch_id for tp in desk.tracked.values()}
+    assert len(batch_ids) == 1
+    shared_bid = next(iter(batch_ids))
+
+    # A second signal while the batch is open MUST be blocked by lane occupancy
+    blocked = desk.execute_entry("XAUUSDm", "M30", decision, bar_t + 1800, now_s + 1800, mt.positions)
+    assert blocked is None
+    assert len(mt.positions) == 5
+
+    # Real-time Journal sync tests:
+    store = JournalStore(tmp_path / "journal_db")
+    tickets = [int(p.ticket) for p in mt.positions]
+
+    # 1. Partial exit on ticket 0 (0.01 of 0.02 closed) -> MUST NOT appear in closed tickets yet!
+    mt.close_position_with_deal(tickets[0], 3255.00, close_vol=0.01, reason=5, close_time=int(now_s + 300))
+    res1 = store.sync_from_mt5(
+        mt,
+        magic=cfg.strategy.magic,
+        account_login=90012345,
+        account_server="Exness-MT5Trial8",
+        broker_to_key={"XAUUSDm": "XAUUSD"},
+        demo_log_path=desk.log_path,
+        now_s=now_s + 305,
+    )
+    assert res1["new_closed_tickets"] == 0
+    assert len(store.read_ledger()["tickets"]) == 0
+
+    # 2. Finish closing ticket 0 + tickets 1..3 (4 of 5 closed; 1 still open -> setup is PARTIAL_OPEN)
+    mt.close_position_with_deal(tickets[0], 3260.00, close_vol=0.01, reason=5, close_time=int(now_s + 600))
+    for t in tickets[1:4]:
+        mt.close_position_with_deal(t, 3264.00, reason=5, close_time=int(now_s + 700))
+
+    res2 = store.sync_from_mt5(
+        mt,
+        magic=cfg.strategy.magic,
+        account_login=90012345,
+        account_server="Exness-MT5Trial8",
+        broker_to_key={"XAUUSDm": "XAUUSD"},
+        demo_log_path=desk.log_path,
+        now_s=now_s + 705,
+    )
+    assert res2["new_closed_tickets"] == 4
+    led2 = store.read_ledger()
+    assert len(led2["tickets"]) == 4
+    assert led2["setups"][0]["status"] == "PARTIAL_OPEN"
+    # setups.csv only exports CLOSED setups!
+    with store.setups_csv.open("r", encoding="utf-8") as fh:
+        assert len(list(csv.DictReader(fh))) == 0
+
+    # Save a user note on ticket 0 and verify it persists after ticket 4 closes & re-syncs
+    store.set_ticket_note(tickets[0], "Clean M30 sweep off H1 bullish trend")
+
+    # 3. Close 5th leg -> batch becomes CLOSED and exports atomically to tickets.csv & setups.csv!
+    mt.close_position_with_deal(tickets[4], 3265.00, reason=5, close_time=int(now_s + 900))
+    res3 = store.sync_from_mt5(
+        mt,
+        magic=cfg.strategy.magic,
+        account_login=90012345,
+        account_server="Exness-MT5Trial8",
+        broker_to_key={"XAUUSDm": "XAUUSD"},
+        demo_log_path=desk.log_path,
+        now_s=now_s + 905,
+    )
+    assert res3["new_closed_tickets"] == 1
+    led3 = store.read_ledger()
+    assert led3["kpis"]["closed_tickets"] == 5
+    assert led3["kpis"]["completed_setups"] == 1
+    assert led3["kpis"]["win_rate"] == 100.0
+    assert led3["kpis"]["net_pnl"] > 0
+    assert led3["setups"][0]["batch_id"] == shared_bid
+    assert led3["setups"][0]["status"] == "CLOSED"
+    assert led3["setups"][0]["closed_legs"] == 5
+    assert led3["setups"][0]["total_lots"] == pytest.approx(0.10)
+    t0_row = next(r for r in led3["tickets"] if r["position_id"] == tickets[0])
+    assert t0_row["note"] == "Clean M30 sweep off H1 bullish trend"
+
+    with store.tickets_csv.open("r", encoding="utf-8") as fh:
+        assert len(list(csv.DictReader(fh))) == 5
+    with store.setups_csv.open("r", encoding="utf-8") as fh:
+        srows = list(csv.DictReader(fh))
+        assert len(srows) == 1
+        assert srows[0]["batch_id"] == shared_bid
+
+
+def test_http_journal_server_api_end_to_end(tmp_path: Path):
+    # Copy config.yaml into tmp_path so overrides/data stay isolated
+    repo_cfg = Path(__file__).resolve().parents[1] / "config.yaml"
+    local_cfg = tmp_path / "config.yaml"
+    local_cfg.write_text(repo_cfg.read_text(encoding="utf-8"), encoding="utf-8")
+
+    mt = RichMockMT5()
+    svc = JournalService(local_cfg, mt5_module=mt, auto_import_mt5=False)
+    svc.poll_once(force_bias=True)
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(svc))
+    port = httpd.server_address[1]
+    th = threading.Thread(target=httpd.serve_forever, daemon=True)
+    th.start()
+
+    base = f"http://127.0.0.1:{port}"
+    try:
+        # 1. GET / serves offline HTML UI
+        with urlopen(f"{base}/") as resp:
+            assert resp.status == 200
+            html = resp.read().decode("utf-8")
+            assert "FC M30 Sweep Desk" in html
+            assert "Batch Entries" in html
+
+        # 2. GET /api/snapshot returns live MT5 account & checklist
+        with urlopen(f"{base}/api/snapshot") as resp:
+            snap = json.loads(resp.read().decode("utf-8"))
+            assert snap["mt5"]["connected"] is True
+            assert snap["mt5"]["account"]["login"] == 90012345
+            assert len(snap["symbols"]) >= 10
+
+        # 3. POST /api/config updates checklist to XAUUSD (batch=5, lots=0.04) + AUDUSD (batch=2)
+        payload = json.dumps(
+            {
+                "enabled_symbols": ["XAUUSD", "AUDUSD"],
+                "max_total_positions": 25,
+                "daily_loss_usd": 300.0,
+                "symbols": {
+                    "XAUUSD": {"lots": 0.04, "batch_count": 5},
+                    "AUDUSD": {"lots": 0.06, "batch_count": 2},
+                },
+            }
+        ).encode("utf-8")
+        req = Request(f"{base}/api/config", data=payload, headers={"Content-Type": "application/json"}, method="POST")
+        with urlopen(req) as resp:
+            out = json.loads(resp.read().decode("utf-8"))
+            assert out["ok"] is True
+            xau = next(r for r in out["snapshot"]["symbols"] if r["symbol_key"] == "XAUUSD")
+            assert xau["enabled"] is True
+            assert xau["batch_count"] == 5
+            assert xau["lots"] == 0.04
+            assert xau["total_batch_lots"] == pytest.approx(0.20)
+
+        # Verify load_effective_config sees the saved overrides immediately
+        _, eff, ov_path, _ = load_effective_config(local_cfg)
+        assert ov_path.exists()
+        assert eff.strategy.enabled == ["XAUUSD", "AUDUSD"]
+        assert eff.strategy.symbols["XAUUSD"].batch_count == 5
+
+        # 4. POST /api/bot/kill toggles KILL_SWITCH on & off
+        req_k = Request(f"{base}/api/bot/kill", data=b'{"active": true}', headers={"Content-Type": "application/json"}, method="POST")
+        with urlopen(req_k) as resp:
+            assert json.loads(resp.read().decode("utf-8"))["kill_switch_active"] is True
+        req_k2 = Request(f"{base}/api/bot/kill", data=b'{"active": false}', headers={"Content-Type": "application/json"}, method="POST")
+        with urlopen(req_k2) as resp:
+            assert json.loads(resp.read().decode("utf-8"))["kill_switch_active"] is False
+
+        # 5. CSV exports return 200
+        with urlopen(f"{base}/api/export/tickets.csv") as resp:
+            assert resp.status == 200
+            assert "position_id" in resp.read().decode("utf-8")
+        with urlopen(f"{base}/api/export/setups.csv") as resp:
+            assert resp.status == 200
+            assert "batch_id" in resp.read().decode("utf-8")
+
+        # 6. POST /api/config/reset clears overrides cleanly
+        req_r = Request(f"{base}/api/config/reset", data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
+        with urlopen(req_r) as resp:
+            out = json.loads(resp.read().decode("utf-8"))
+            assert out["ok"] is True
+            assert not ov_path.exists()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        svc.shutdown()
+
+
+def test_hot_reload_and_unchecked_open_position_stays_owned(tmp_path: Path):
+    repo_cfg = Path(__file__).resolve().parents[1] / "config.yaml"
+    local_cfg = tmp_path / "config.yaml"
+    local_cfg.write_text(repo_cfg.read_text(encoding="utf-8"), encoding="utf-8")
+
+    mt = RichMockMT5()
+    base_cfg, eff_cfg, ov_path, _ = load_effective_config(local_cfg)
+
+    # Open an existing EURUSD position BEFORE user unchecks EURUSD via overrides!
+    mt.positions.append(
+        SimpleNamespace(
+            ticket=77701,
+            symbol="EURUSDm",
+            type=mt.POSITION_TYPE_BUY,
+            volume=0.05,
+            price_open=1.10400,
+            price_current=1.10500,
+            sl=1.10200,
+            tp=1.10800,
+            profit=5.0,
+            swap=0.0,
+            magic=eff_cfg.strategy.magic,
+            comment=make_batch_comment("M30", 1780001400, 1, 2),
+            time=int(time.time()),
+        )
+    )
+
+    step = {"i": 0}
+
+    def _sleep(_s):
+        step["i"] += 1
+        if step["i"] == 1:
+            # User unchecks EURUSD and sets XAUUSD to batch_count=4 while scanner is running!
+            save_overrides(
+                ov_path,
+                JournalOverrides(
+                    enabled_symbols=["XAUUSD"],
+                    symbols={"XAUUSD": SymbolOverride(lots=0.03, batch_count=4)},
+                ),
+                base_cfg,
+            )
+
+    events = run_scanner(
+        mt,
+        eff_cfg,
+        root_dir=tmp_path,
+        base_cfg=base_cfg,
+        config_path=local_cfg,
+        armed=False,
+        max_iterations=2,
+        sleep_fn=_sleep,
+    )
+    assert any(ev.get("event") == "config_hot_reloaded" and ev.get("enabled") == ["XAUUSD"] for ev in events)

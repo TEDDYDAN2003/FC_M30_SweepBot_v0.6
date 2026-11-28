@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fc-line-reaction-bot"
+version = "0.6.0"
+description = "Exness-Validated M30 Pullback Liquidity-Sweep + EMA 9/21 MT5 Bot with Local Web Journal & Batch Desk"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=1.26",
+  "pydantic>=2.0",
+  "pyyaml>=6.0",
+  "tzdata; platform_system == 'Windows'",
+]
+
+[project.optional-dependencies]
+live = ["MetaTrader5"]
+test = ["pytest>=8.0"]
+
+[project.scripts]
+lrbot = "lrbot.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["lrbot", "lrbot.*"]
+
+[tool.setuptools.package-data]
+lrbot = ["ui/*.html"]
