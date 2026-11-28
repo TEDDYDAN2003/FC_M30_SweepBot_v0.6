@@ -798,11 +798,258 @@ def test_per_symbol_session_dropdown_and_live_do_not_trade_advisory(tmp_path: Pa
         assert not re.search(r"(PF|win\s*rate|\d+%|\+\d+R|-\d+R)", text_all, re.IGNORECASE)
         assert len(adv["avoid_windows"]) == 3
 
-    # Quiet off-session gap check (06:30 UTC in winter = Pre-London gap? Wait: 07:30 UTC in winter GMT is between Asia 07:00 UTC and London 08:00 GMT)
+    # Quiet off-session gap check (07:30 UTC in winter GMT is between Asia 07:00 UTC and London 08:00 GMT)
     ts_gap = datetime(2026, 1, 14, 7, 30, tzinfo=timezone.utc).timestamp()
     adv_gap = build_session_advisory(ts_gap)
     assert adv_gap["severity"] == "avoid"
     assert adv_gap["is_do_not_trade"] is True
     assert "Do Not Trade" in str(adv_gap["headline"])
+
+
+class MultiAccountMockMT5(RichMockMT5):
+    """Mock MT5 terminal with multiple saved DEMO & REAL accounts supporting mt5.login()."""
+
+    def __init__(self, data_path: Path | None = None):
+        super().__init__()
+        self._data_path = str(data_path) if data_path else ""
+        self._saved_accounts: dict[int, SimpleNamespace] = {
+            90012345: SimpleNamespace(
+                login=90012345,
+                server="Exness-MT5Trial8",
+                trade_mode=0,  # DEMO
+                margin_mode=2,
+                balance=10000.0,
+                equity=10000.0,
+                margin_free=10000.0,
+                leverage=500,
+                currency="USD",
+                trade_allowed=True,
+                trade_expert=True,
+                name="Demo Desk",
+                company="Exness Technologies Ltd",
+            ),
+            77889900: SimpleNamespace(
+                login=77889900,
+                server="Exness-MT5Real14",
+                trade_mode=2,  # REAL
+                margin_mode=2,
+                balance=4250.0,
+                equity=4295.5,
+                margin_free=4100.0,
+                leverage=200,
+                currency="USD",
+                trade_allowed=True,
+                trade_expert=True,
+                name="Live Funding",
+                company="Exness Technologies Ltd",
+            ),
+            55443322: SimpleNamespace(
+                login=55443322,
+                server="Exness-MT5Trial9",
+                trade_mode=0,  # DEMO
+                margin_mode=2,
+                balance=25000.0,
+                equity=25000.0,
+                margin_free=25000.0,
+                leverage=500,
+                currency="USD",
+                trade_allowed=True,
+                trade_expert=True,
+                name="Demo Sandbox 2",
+                company="Exness Technologies Ltd",
+            ),
+        }
+        self._active_login = 90012345
+        self.login_calls: list[tuple[int, str | None]] = []
+
+    def terminal_info(self):
+        return SimpleNamespace(
+            connected=True,
+            trade_allowed=True,
+            community_account=False,
+            data_path=self._data_path,
+        )
+
+    def account_info(self):
+        return self._saved_accounts[self._active_login]
+
+    def login(self, login: int, *, server: str | None = None, password: str | None = None):
+        self.login_calls.append((int(login), server))
+        acct = self._saved_accounts.get(int(login))
+        if acct is None:
+            return False
+        if server and acct.server.lower() != server.lower():
+            return False
+        self._active_login = int(login)
+        return True
+
+
+def test_mt5_account_discovery_from_logs_common_ini_and_connect(tmp_path: Path):
+    from lrbot.accounts import discover_mt5_accounts
+    from lrbot.terminal import connect_mt5
+
+    # Build a realistic Windows MT5 terminal data folder (UTF-16LE logs + common.ini)
+    term_dir = tmp_path / "MT5_Terminal_A1B2C3D4E5F67890"
+    (term_dir / "config").mkdir(parents=True)
+    (term_dir / "logs").mkdir(parents=True)
+    (term_dir / "origin.txt").write_bytes("C:\\Program Files\\MetaTrader 5".encode("utf-16"))
+    (term_dir / "config" / "common.ini").write_bytes(
+        "[Common]\r\nLogin=55443322\r\nServer=Exness-MT5Trial9\r\n".encode("utf-16")
+    )
+    log_text = (
+        "0\t08:01:02.123\tNetwork\t'90012345': authorized on Exness-MT5Trial8 through Access Point 1\r\n"
+        "0\t09:14:22.456\tNetwork\t'77889900': authorized on Exness-MT5Real14 through Access Point 2\r\n"
+    )
+    (term_dir / "logs" / "20261128.log").write_bytes(log_text.encode("utf-16"))
+
+    mt = MultiAccountMockMT5(data_path=term_dir)
+    base_data = tmp_path / "journal_data"
+    base_data.mkdir()
+
+    accts = discover_mt5_accounts(
+        mt,
+        base_data,
+        active_account={"login": 90012345, "server": "Exness-MT5Trial8", "account_type": "DEMO", "equity": 10000.0},
+        extra_terminal_dirs=[term_dir],
+    )
+    by_login = {a["login"]: a for a in accts}
+    assert set(by_login.keys()) == {90012345, 77889900, 55443322}
+    # Active account is first
+    assert accts[0]["login"] == 90012345
+    assert accts[0]["is_active"] is True
+    assert by_login[77889900]["server"] == "Exness-MT5Real14"
+    assert by_login[77889900]["account_type"] == "REAL"
+    assert by_login[55443322]["server"] == "Exness-MT5Trial9"
+    assert by_login[55443322]["account_type"] == "DEMO"
+
+    # CLI connect_mt5(login=..., server=...) switches MT5 cleanly to the requested saved account
+    connect_mt5(mt, login=77889900, server="Exness-MT5Real14")
+    assert mt.account_info().login == 77889900
+
+
+def test_http_journal_account_selector_switch_and_start_bot_on_selected(tmp_path: Path):
+    from urllib.error import HTTPError
+
+    repo_cfg = Path(__file__).resolve().parents[1] / "config.yaml"
+    local_cfg = tmp_path / "config.yaml"
+    local_cfg.write_text(repo_cfg.read_text(encoding="utf-8"), encoding="utf-8")
+
+    term_dir = tmp_path / "MT5_Terminal_9988776655443322"
+    (term_dir / "config").mkdir(parents=True)
+    (term_dir / "logs").mkdir(parents=True)
+    (term_dir / "config" / "common.ini").write_text(
+        "[Common]\nLogin=55443322\nServer=Exness-MT5Trial9\n",
+        encoding="utf-8",
+    )
+    (term_dir / "logs" / "20261128.log").write_bytes(
+        "0\t09:14:22.456\tNetwork\t'77889900': authorized on Exness-MT5Real14\r\n".encode("utf-16")
+    )
+
+    mt = MultiAccountMockMT5(data_path=term_dir)
+    svc = JournalService(
+        local_cfg,
+        mt5_module=mt,
+        auto_import_mt5=False,
+        extra_terminal_dirs=[term_dir],
+    )
+    svc.poll_once(force_bias=True)
+
+    # Stub ManagedBotProcess.start/status so test never spawns a real subprocess
+    started_calls: list[dict[str, object]] = []
+    fake_running = {"running": False, "armed": False, "login": None, "server": ""}
+
+    def _fake_start(*, armed: bool, login: int | None = None, server: str | None = None):
+        started_calls.append({"armed": armed, "login": login, "server": server})
+        fake_running.update({"running": True, "armed": armed, "login": login, "server": server or ""})
+        return svc.bot.status()
+
+    def _fake_status():
+        return {
+            "managed_running": fake_running["running"],
+            "pid": 4242 if fake_running["running"] else None,
+            "exit_code": None,
+            "armed": fake_running["armed"],
+            "target_login": fake_running["login"],
+            "target_server": fake_running["server"],
+            "started_utc": "2026-11-28T09:00:00+00:00" if fake_running["running"] else "",
+            "command": "",
+            "console_tail": [],
+        }
+
+    svc.bot.start = _fake_start  # type: ignore[method-assign]
+    svc.bot.status = _fake_status  # type: ignore[method-assign]
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(svc))
+    port = httpd.server_address[1]
+    th = threading.Thread(target=httpd.serve_forever, daemon=True)
+    th.start()
+    base = f"http://127.0.0.1:{port}"
+
+    try:
+        # 1. HTML includes account selector UI
+        with urlopen(f"{base}/") as resp:
+            html = resp.read().decode("utf-8")
+            assert 'id="acctSelect"' in html
+            assert "switchSelectedAccount" in html
+            assert "/api/account/select" in html
+            assert 'id="connectAcctModal"' in html
+
+        # 2. Snapshot exposes all 3 discovered MT5 accounts (active 90012345 + 77889900 + 55443322)
+        with urlopen(f"{base}/api/snapshot") as resp:
+            snap0 = json.loads(resp.read().decode("utf-8"))
+            logins0 = [a["login"] for a in snap0["mt5"]["accounts"]]
+            assert logins0[0] == 90012345
+            assert set(logins0) == {90012345, 77889900, 55443322}
+
+        # 3. POST /api/account/select switches MT5 to REAL #77889900 & isolates journal DB
+        req = Request(
+            f"{base}/api/account/select",
+            data=json.dumps({"login": 77889900, "server": "Exness-MT5Real14"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlopen(req) as resp:
+            out = json.loads(resp.read().decode("utf-8"))
+            assert out["ok"] is True
+            assert out["snapshot"]["mt5"]["account"]["login"] == 77889900
+            assert out["snapshot"]["mt5"]["account"]["account_type"] == "REAL"
+            assert "77889900" in str(svc._store.db_path)
+            assert "-Login 77889900" in out["snapshot"]["powershell"]["live"]
+
+        # Verify known_accounts.json contains zero passwords
+        reg_text = (svc.base_data_dir / "known_accounts.json").read_text(encoding="utf-8")
+        assert "77889900" in reg_text
+        assert "password" not in reg_text.lower()
+
+        # 4. POST /api/bot/start on #55443322 switches MT5 automatically AND passes --login/--server to bot!
+        req_start = Request(
+            f"{base}/api/bot/start",
+            data=json.dumps({"armed": False, "login": 55443322, "server": "Exness-MT5Trial9"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlopen(req_start) as resp:
+            out_start = json.loads(resp.read().decode("utf-8"))
+            assert out_start["ok"] is True
+            assert mt.account_info().login == 55443322
+            assert out_start["snapshot"]["mt5"]["account"]["login"] == 55443322
+            assert started_calls == [{"armed": False, "login": 55443322, "server": "Exness-MT5Trial9"}]
+
+        # 5. While bot is running, POST /api/account/select MUST refuse switching!
+        req_blocked = Request(
+            f"{base}/api/account/select",
+            data=json.dumps({"login": 90012345}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with pytest.raises(HTTPError) as exc_info:
+            urlopen(req_blocked)
+        assert exc_info.value.code == 400
+        err_body = json.loads(exc_info.value.read().decode("utf-8"))
+        assert "Stop the running bot" in err_body["error"]
+    finally:
+        httpd.shutdown()
+        svc.shutdown()
+
 
 

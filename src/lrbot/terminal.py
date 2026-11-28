@@ -7,6 +7,7 @@ from pathlib import Path
 import time
 from typing import Any
 
+from .accounts import switch_mt5_account
 from .broker import DemoSafetyError, account_check, describe_account, quote_is_fresh
 from .config import (
     RootConfig,
@@ -26,11 +27,22 @@ from .smc import compute_smc_context
 from .strategy import evaluate_open_position_protection, htf_ema_bias, step_lane_strategy
 
 
-def connect_mt5(mt5: Any, terminal_path: str = "") -> None:
+def connect_mt5(
+    mt5: Any,
+    terminal_path: str = "",
+    *,
+    login: int | None = None,
+    server: str | None = None,
+) -> None:
     kwargs = {"path": terminal_path} if terminal_path else {}
     if not mt5.initialize(**kwargs):
         err = mt5.last_error() if hasattr(mt5, "last_error") else "unknown"
         raise DemoSafetyError(f"Failed to initialize MetaTrader5 terminal: {err}")
+    if login is not None and int(login) > 0:
+        try:
+            switch_mt5_account(mt5, int(login), server or "")
+        except Exception as exc:
+            raise DemoSafetyError(str(exc)) from exc
 
 
 def run_preflight(

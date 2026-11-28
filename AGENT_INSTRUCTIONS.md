@@ -77,12 +77,13 @@ If a broker symbol fails to match (e.g. broker uses a custom suffix like `XAUUSD
 ```
 (Or double-click `Start-Journal.cmd`.)
 Verify:
-1. `http://127.0.0.1:8765/` loads in the browser and shows the live status pill:
-   - Green pill **`MT5 DEMO #<login> · <server>`** when connected to DEMO
-   - Purple pill **`MT5 REAL #<login> · <server>`** when connected to REAL
+1. `http://127.0.0.1:8765/` loads in the browser and shows the persistent sidebar **Terminal Status** card:
+   - Green badge **`DEMO`** or Purple badge **`REAL`** with live equity, login `#`, and server.
+   - **Available MT5 Accounts selector** (`#acctSelect`): automatically lists available MT5 accounts discovered from the active terminal, MT5 `config/common.ini` & `logs/*.log`, saved journals, and `known_accounts.json`.
+   - Select any account to **Switch MT5 Account** immediately (uses MetaTrader 5's own saved password via `mt5.login(login, server=...)` — zero passwords stored), click **`+`** to connect any other saved MT5 login `#`, or click **Start Paper** / **Start Armed** directly to switch and launch the bot on that exact account.
    - Runtime state (`state_demo.json`/`demo.jsonl` vs `state_real.json`/`real.jsonl`) and SQLite journal (`data/journal/<login>_<hash>/journal.sqlite3`) are automatically isolated per account so switching MT5 between DEMO and REAL never mixes trade histories!
-2. Open **Tab 1: Symbol Checklist & Batch Sizing**:
-   - Check/uncheck any symbols to trade.
+2. Open **Instruments & Sessions** in the sidebar:
+   - Check/uncheck any of the 5 supported Gold & FX instruments (`XAUUSD`, `EURUSD`, `AUDUSD`, `USDCAD`, `EURJPY`) and pick per-symbol trading sessions from the dropdown.
    - Set **Lots / Entry** (e.g., `0.02`) and **Batch Entries / Signal** (`1` to `20`, e.g., `5` entries per signal) per symbol or via the **Quick Batch Apply** bar at the top.
    - Verify **Max Total Positions** is `>=` the sum of batch counts across checked symbols (the UI automatically warns you and offers a 1-click button if it's too low).
    - Click **Save & Apply to Bot**. This writes atomically to `config.journal.overrides.json` without modifying `config.live.local.yaml`.
@@ -95,9 +96,9 @@ Choose either workflow (both work identically on DEMO and REAL and read the exac
   # Window 1: Local Web Journal (http://127.0.0.1:8765/)
   .\Start-Journal.ps1
 
-  # Window 2: Optional Paper Shadow check first, then Armed Live (DEMO or REAL auto-detected):
+  # Window 2: Optional Paper Shadow check first, then Armed Live (add -Login <num> to target a specific saved MT5 account):
   .\Start-Bot.ps1 -Mode Paper
-  # Armed execution on connected DEMO or REAL MT5 account:
+  # Armed execution on connected DEMO or REAL MT5 account (or add -Login 77889900):
   .\Start-Bot.ps1 -Mode Live
   ```
 - **Option B — One-command dual launch:**
@@ -105,8 +106,8 @@ Choose either workflow (both work identically on DEMO and REAL and read the exac
   .\Start-All.ps1 -BotMode Paper   # Shadow observer
   .\Start-All.ps1 -BotMode Live    # Armed execution (DEMO or REAL)
   ```
-- **Option C — Start/Stop directly inside `http://127.0.0.1:8765/`:**
-  - Click **Start Paper** or **Start Armed (DEMO / REAL)** in the top bar (live stdout streams in Tab 3's console panel).
+- **Option C — Select MT5 account & Start/Stop directly inside `http://127.0.0.1:8765/`:**
+  - Pick your target MT5 account in the sidebar **Available MT5 Accounts** dropdown, then click **Start Paper** or **Start Armed** in the top bar (the server automatically switches MT5 to that account and passes `--login` / `--server` to the bot; live stdout streams in **Live Positions & Ops**).
 
 ---
 
@@ -157,6 +158,7 @@ Before handing off the running system to the user, verify every box:
 | `Failed to initialize MetaTrader5 terminal` | Open MT5 desktop terminal first, or set `mt5.terminal_path` in `config.live.local.yaml` to the exact `terminal64.exe`. |
 | `MT5 algorithmic trading is disabled` | Click **Algo Trading** in MT5 toolbar (green icon) and check `Tools -> Options -> Expert Advisors -> Allow algorithmic trading`. |
 | `expected 1 broker symbol match, found []` | Add the broker symbol in MT5 Market Watch or set `strategy.symbols.<KEY>.broker_symbol: "<exact_name>"` in `config.live.local.yaml`. |
-| `illegal_lot_size_...` | Lot size violates broker `volume_min` / `volume_step` (e.g. indices like `US30m` may require `0.10` step). Check `Preflight` or quote specs and adjust in the checklist table. |
-| Closed trade not appearing in Journal | Confirm the position is **100% closed** (not partially open) and check whether the trade used magic `26112840`; toggle **"All Magics"** in Tab 2 to also inspect manual/EA trades. |
+| `illegal_lot_size_...` | Lot size violates broker `volume_min` / `volume_step` (e.g. `0.01` step on Gold/FX). Check `Preflight` or quote specs and adjust in **Instruments & Sessions**. |
+| `MT5 could not switch to account #...` | Make sure **"Save password"** is ticked for that account in MetaTrader 5 Navigator (or log into it once inside MT5), then click **Rescan (↻)** in the sidebar. |
+| Closed trade not appearing in Journal | Confirm the position is **100% closed** (not partially open) and check whether the trade used magic `26112840`; toggle **"All Magics"** in **Trade Journal** to also inspect manual/EA trades. |
 | Port `8765` already in use | Another journal instance is running, or launch with `.\Start-Journal.ps1 -Port 8766`. |

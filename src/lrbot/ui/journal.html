@@ -569,6 +569,41 @@
   #toast.show { opacity: 1; transform: translateY(0); }
   #toast.err { border-color: var(--neg); color: var(--neg-text); }
 
+  /* MT5 Account Selector inside Sidebar */
+  .acct-picker { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+  .acct-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .acct-head-lbl {
+    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim);
+  }
+  .acct-icon-row { display: inline-flex; align-items: center; gap: 4px; }
+  .acct-icon-btn {
+    width: 22px; height: 22px; border-radius: 5px; border: 1px solid var(--border-strong);
+    background: var(--surface); color: var(--text-secondary); display: grid; place-items: center;
+    cursor: pointer; transition: all 0.14s ease; padding: 0;
+  }
+  .acct-icon-btn:hover:not(:disabled) {
+    border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft);
+  }
+  .acct-icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .acct-select {
+    width: 100%; background: var(--input-bg); border: 1px solid var(--border-strong);
+    border-radius: 6px; padding: 5px 8px; font-size: 11.2px; font-family: var(--mono);
+    color: var(--text); outline: none; cursor: pointer;
+  }
+  .acct-select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .acct-select:disabled { opacity: 0.6; cursor: not-allowed; }
+  .acct-hint { font-size: 10.5px; color: var(--text-dim); line-height: 1.35; }
+  .modal-sm { width: min(460px, 95vw); }
+  .form-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+  .form-field label { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); }
+  .form-field input {
+    background: var(--input-bg); border: 1px solid var(--border-strong); border-radius: 7px;
+    padding: 8px 10px; font-size: 13px; color: var(--text); outline: none;
+  }
+  .form-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+
   /* Modal */
   .modal-bg {
     position: fixed; inset: 0; background: rgba(0, 0, 0, 0.58); backdrop-filter: blur(4px);
@@ -672,6 +707,32 @@
           </div>
           <div class="sb-acct-val tnum" id="sbEquity">—</div>
           <div class="sb-acct-meta mono" id="sbAcctMeta">Waiting for MetaTrader 5</div>
+          <div class="acct-picker">
+            <div class="acct-head">
+              <span class="acct-head-lbl">Available MT5 Accounts</span>
+              <span class="acct-icon-row">
+                <button class="acct-icon-btn" id="btnAcctRescan" title="Rescan MT5 accounts" onclick="rescanAccounts()" aria-label="Rescan MT5 accounts">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                    <path d="M3 3v5h5"></path>
+                    <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+                    <path d="M16 16h5v5"></path>
+                  </svg>
+                </button>
+                <button class="acct-icon-btn" id="btnAcctAdd" title="Connect another saved MT5 login #" onclick="openConnectAccountModal()" aria-label="Connect another saved MT5 login">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <select id="acctSelect" class="acct-select" onchange="onAcctSelectionChange()" aria-label="Select MT5 Account">
+              <option value="">No MT5 accounts found yet</option>
+            </select>
+            <button class="btn primary sm hidden" id="btnAcctSwitch" onclick="switchSelectedAccount()" style="width:100%;">Switch MT5 Account</button>
+            <div class="acct-hint hidden" id="acctSwitchHint">Or click Start Paper / Start Armed to switch &amp; launch directly.</div>
+          </div>
           <div style="height:1px;background:var(--border);margin:2px 0;"></div>
           <div class="sb-card-row">
             <span class="sb-card-title">Bot Engine</span>
@@ -1120,6 +1181,33 @@
   </div>
 </div>
 
+<!-- Connect Saved MT5 Account Modal (uses MT5's saved password — zero passwords stored) -->
+<div id="connectAcctModal" class="modal-bg hidden" onclick="if(event.target===this)closeConnectAccountModal()">
+  <div class="modal modal-sm">
+    <div class="card-hd">
+      <div class="card-hd-left"><h2>Connect Saved MT5 Account</h2></div>
+      <button class="btn sm ghost" onclick="closeConnectAccountModal()">Close</button>
+    </div>
+    <div class="modal-bd">
+      <div class="banner info" style="margin-bottom:12px;">
+        <div>Enter any account login already saved in your MetaTrader 5 Navigator (with <strong>Save password</strong> enabled). No password is requested or stored here.</div>
+      </div>
+      <div class="form-field">
+        <label for="inpAcctLogin">MT5 Account Login #</label>
+        <input id="inpAcctLogin" class="mono" type="number" min="1" step="1" placeholder="e.g. 90012345">
+      </div>
+      <div class="form-field">
+        <label for="inpAcctServer">Broker Server (optional — auto-detected by MT5 if blank)</label>
+        <input id="inpAcctServer" class="mono" type="text" placeholder="e.g. Exness-MT5Trial8 or Exness-MT5Real14">
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+        <button class="btn sm" onclick="closeConnectAccountModal()">Cancel</button>
+        <button class="btn sm primary" id="btnConnectAcctGo" onclick="connectCustomAccount()">Switch &amp; Add Account</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script>
@@ -1129,6 +1217,8 @@ let ACTIVE_VIEW = 'overview';
 let LEDGER_VIEW = 'setups';
 let EQ_CHART_MODE = 'cum';
 let DRAFT_ROWS = {};
+let SELECTED_ACCOUNT_LOGIN = '';
+let ACCT_SWITCHING = false;
 
 const VIEW_META = {
   overview: ['Desk Overview', 'Real-time performance, session guidance & execution telemetry'],
@@ -1856,7 +1946,6 @@ function renderSnapshot(snap, forceForm = false) {
   // MT5 Status (Sidebar + Top + KPIs)
   const mt5Pill = document.getElementById('mt5Pill');
   const mt5Banner = document.getElementById('mt5Banner');
-  const btnLive = document.getElementById('btnStartLive');
   if (snap.mt5.connected && snap.mt5.account) {
     const a = snap.mt5.account;
     const acctType = a.account_type || a.trade_mode || 'MT5';
@@ -1864,7 +1953,6 @@ function renderSnapshot(snap, forceForm = false) {
     document.getElementById('mt5PillTxt').textContent = acctType;
     document.getElementById('sbEquity').textContent = fmtBal(a.equity);
     document.getElementById('sbAcctMeta').textContent = `#${a.login} · ${a.server}`;
-    btnLive.textContent = a.is_real ? 'Start Armed (REAL)' : `Start Armed (${acctType})`;
     mt5Banner.classList.add('hidden');
     document.getElementById('kpiEquity').textContent = fmtBal(a.equity);
     document.getElementById('kpiFloat').innerHTML = `Bal ${fmtBal(a.balance)} · Float <span class="mono ${clsMoney(a.floating_pnl)}">${fmtMoney(a.floating_pnl)}</span>`;
@@ -1873,13 +1961,13 @@ function renderSnapshot(snap, forceForm = false) {
     document.getElementById('mt5PillTxt').textContent = 'Offline';
     document.getElementById('sbEquity').textContent = 'Offline';
     document.getElementById('sbAcctMeta').textContent = 'Open MT5 terminal to connect';
-    btnLive.textContent = 'Start Armed';
     mt5Banner.classList.remove('hidden');
     document.getElementById('mt5BannerMsg').textContent = snap.mt5.error || 'Waiting for MetaTrader 5 terminal…';
     document.getElementById('kpiEquity').textContent = 'Offline';
     document.getElementById('kpiFloat').textContent = 'Connect MT5 (DEMO or REAL)';
   }
 
+  renderAccountPicker(snap);
   renderSessionAdvisory(snap);
 
   // Bot Engine Status
@@ -2026,22 +2114,203 @@ async function saveNote(posId) {
   }
 }
 
+/* =========================================================================
+   MT5 ACCOUNT SELECTOR & SWITCHING
+   ========================================================================= */
+function getAvailableAccounts() {
+  const list = (SNAP && SNAP.mt5 && Array.isArray(SNAP.mt5.accounts)) ? SNAP.mt5.accounts : [];
+  return list;
+}
+
+function getSelectedAccount() {
+  const list = getAvailableAccounts();
+  const selVal = String(SELECTED_ACCOUNT_LOGIN || (document.getElementById('acctSelect') && document.getElementById('acctSelect').value) || '');
+  if (selVal) {
+    const match = list.find(a => String(a.login) === selVal);
+    if (match) return match;
+  }
+  if (SNAP && SNAP.mt5 && SNAP.mt5.account) return SNAP.mt5.account;
+  return list[0] || null;
+}
+
+function renderAccountPicker(snap) {
+  const sel = document.getElementById('acctSelect');
+  const btnSwitch = document.getElementById('btnAcctSwitch');
+  const hint = document.getElementById('acctSwitchHint');
+  const btnLive = document.getElementById('btnStartLive');
+  const btnPaper = document.getElementById('btnStartPaper');
+  const btnAdd = document.getElementById('btnAcctAdd');
+  const accounts = (snap.mt5 && Array.isArray(snap.mt5.accounts)) ? snap.mt5.accounts : [];
+  const activeLogin = (snap.mt5 && snap.mt5.account && snap.mt5.account.login) ? String(snap.mt5.account.login) : '';
+  const botRunning = Boolean(snap.bot && snap.bot.managed_running);
+
+  // Preserve user selection across polls if it still exists in the list; otherwise default to active account
+  const validLogins = new Set(accounts.map(a => String(a.login)));
+  if (!SELECTED_ACCOUNT_LOGIN || !validLogins.has(String(SELECTED_ACCOUNT_LOGIN))) {
+    SELECTED_ACCOUNT_LOGIN = activeLogin || (accounts[0] ? String(accounts[0].login) : '');
+  }
+
+  // Only rebuild <option> DOM if options actually changed (keeps native select dropdown usable during 2.5s polls)
+  const sig = accounts.map(a => `${a.login}|${a.account_type || ''}|${a.server || ''}|${String(a.login) === activeLogin ? 1 : 0}`).join(';;');
+  if (sel.dataset.sig !== sig) {
+    sel.dataset.sig = sig;
+    if (!accounts.length) {
+      sel.innerHTML = '<option value="">No MT5 accounts found yet</option>';
+    } else {
+      sel.innerHTML = accounts.map(a => {
+        const isActive = String(a.login) === activeLogin;
+        const badge = a.account_type || 'MT5';
+        const srv = a.server ? ` · ${a.server}` : '';
+        const prefix = isActive ? '● ' : '';
+        return `<option value="${esc(a.login)}">${esc(`${prefix}#${a.login} · ${badge}${srv}`)}</option>`;
+      }).join('');
+    }
+  }
+  if (SELECTED_ACCOUNT_LOGIN && sel.value !== String(SELECTED_ACCOUNT_LOGIN)) {
+    sel.value = String(SELECTED_ACCOUNT_LOGIN);
+  }
+
+  const disabled = botRunning || ACCT_SWITCHING || !accounts.length;
+  sel.disabled = disabled;
+  sel.title = botRunning
+    ? 'Stop the running bot before switching MT5 accounts.'
+    : 'Select an available MT5 account to switch or start the bot on.';
+  if (btnAdd) btnAdd.disabled = botRunning || ACCT_SWITCHING;
+
+  const chosen = getSelectedAccount();
+  const needsSwitch = Boolean(chosen && activeLogin && String(chosen.login) !== activeLogin && !botRunning);
+  btnSwitch.classList.toggle('hidden', !needsSwitch);
+  btnSwitch.disabled = ACCT_SWITCHING;
+  btnSwitch.textContent = ACCT_SWITCHING
+    ? 'Switching MT5…'
+    : (chosen ? `Switch to #${chosen.login} (${chosen.account_type || 'MT5'})` : 'Switch MT5 Account');
+  if (hint) hint.classList.toggle('hidden', !needsSwitch);
+
+  if (chosen) {
+    const t = chosen.account_type || chosen.trade_mode || 'MT5';
+    const isReal = t === 'REAL' || Boolean(chosen.is_real);
+    btnLive.textContent = needsSwitch
+      ? `Start Armed (#${chosen.login})`
+      : (isReal ? 'Start Armed (REAL)' : `Start Armed (${t})`);
+    btnPaper.textContent = needsSwitch ? `Start Paper (#${chosen.login})` : 'Start Paper';
+  } else {
+    btnLive.textContent = 'Start Armed';
+    btnPaper.textContent = 'Start Paper';
+  }
+}
+
+function onAcctSelectionChange() {
+  const sel = document.getElementById('acctSelect');
+  SELECTED_ACCOUNT_LOGIN = sel ? String(sel.value || '') : '';
+  if (SNAP) renderAccountPicker(SNAP);
+}
+
+async function switchSelectedAccount() {
+  const chosen = getSelectedAccount();
+  if (!chosen || !chosen.login) {
+    showToast('Select an MT5 account first.', true);
+    return;
+  }
+  ACCT_SWITCHING = true;
+  if (SNAP) renderAccountPicker(SNAP);
+  try {
+    const res = await api('/api/account/select', {
+      method: 'POST',
+      body: JSON.stringify({ login: Number(chosen.login), server: chosen.server || '' }),
+    });
+    SELECTED_ACCOUNT_LOGIN = String(chosen.login);
+    renderSnapshot(res.snapshot, false);
+    const a = res.snapshot.mt5 && res.snapshot.mt5.account;
+    showToast(a ? `Switched MT5 to ${a.account_type} #${a.login} (${a.server}).` : `Switched MT5 to #${chosen.login}.`);
+  } catch (e) {
+    showToast(e.message, true);
+  } finally {
+    ACCT_SWITCHING = false;
+    if (SNAP) renderAccountPicker(SNAP);
+  }
+}
+
+async function rescanAccounts() {
+  try {
+    const res = await api('/api/account/rescan', { method: 'POST', body: '{}' });
+    renderSnapshot(res.snapshot, false);
+    const cnt = (res.snapshot.mt5 && res.snapshot.mt5.accounts) ? res.snapshot.mt5.accounts.length : 0;
+    showToast(`Found ${cnt} available MT5 account${cnt === 1 ? '' : 's'}.`);
+  } catch (e) {
+    showToast(e.message, true);
+  }
+}
+
+function openConnectAccountModal() {
+  if (SNAP && SNAP.bot && SNAP.bot.managed_running) {
+    showToast('Stop the running bot before switching MT5 accounts.', true);
+    return;
+  }
+  document.getElementById('inpAcctLogin').value = '';
+  document.getElementById('inpAcctServer').value = '';
+  document.getElementById('connectAcctModal').classList.remove('hidden');
+  setTimeout(() => document.getElementById('inpAcctLogin').focus(), 40);
+}
+function closeConnectAccountModal() {
+  document.getElementById('connectAcctModal').classList.add('hidden');
+}
+
+async function connectCustomAccount() {
+  const login = parseInt(document.getElementById('inpAcctLogin').value, 10);
+  const server = (document.getElementById('inpAcctServer').value || '').trim();
+  if (!login || login <= 0) {
+    showToast('Enter a valid MT5 account login number.', true);
+    return;
+  }
+  const btn = document.getElementById('btnConnectAcctGo');
+  btn.disabled = true;
+  btn.textContent = 'Connecting…';
+  try {
+    const res = await api('/api/account/select', {
+      method: 'POST',
+      body: JSON.stringify({ login, server }),
+    });
+    SELECTED_ACCOUNT_LOGIN = String(login);
+    closeConnectAccountModal();
+    renderSnapshot(res.snapshot, false);
+    const a = res.snapshot.mt5 && res.snapshot.mt5.account;
+    showToast(a ? `Connected MT5 ${a.account_type} #${a.login} (${a.server}).` : `Connected MT5 #${login}.`);
+  } catch (e) {
+    showToast(e.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Switch & Add Account';
+  }
+}
+
 async function startBot(armed) {
   if (FORM_DIRTY) {
     showToast('Save your instrument changes first before starting the bot.', true);
     return;
   }
-  const acct = SNAP && SNAP.mt5 && SNAP.mt5.account;
-  const acctDesc = acct
-    ? `${acct.account_type || acct.trade_mode} #${acct.login} (${acct.server}, Equity ${fmtBal(acct.equity)})`
+  const chosen = getSelectedAccount();
+  const activeAcct = SNAP && SNAP.mt5 && SNAP.mt5.account;
+  const target = chosen || activeAcct;
+  const switching = Boolean(target && activeAcct && String(target.login) !== String(activeAcct.login));
+  const acctDesc = target
+    ? `${target.account_type || target.trade_mode || 'MT5'} #${target.login}${target.server ? ` (${target.server})` : ''}${target.equity != null ? `, Equity ${fmtBal(target.equity)}` : ''}`
     : 'the connected MT5 account (DEMO or REAL)';
-  if (armed && !confirm(`Start the M30 Sweep bot in ARMED LIVE mode on ${acctDesc}? Ensure config has run.mode: live and MT5 Algo Trading is ON.`)) {
-    return;
+  if (armed) {
+    const switchNote = switching ? `\n\nMT5 will automatically switch to #${target.login} before starting.` : '';
+    if (!confirm(`Start the M30 Sweep bot in ARMED LIVE mode on ${acctDesc}?${switchNote}\n\nEnsure config has run.mode: live and MT5 Algo Trading is ON.`)) {
+      return;
+    }
+  }
+  const payload = { armed };
+  if (target && target.login) {
+    payload.login = Number(target.login);
+    if (target.server) payload.server = String(target.server);
   }
   try {
-    await api('/api/bot/start', { method: 'POST', body: JSON.stringify({ armed }) });
-    showToast(armed ? `Started bot in ARMED mode on ${acctDesc}.` : 'Started bot in Paper Shadow mode.');
-    await pollSnapshot(false);
+    const res = await api('/api/bot/start', { method: 'POST', body: JSON.stringify(payload) });
+    if (res.snapshot) renderSnapshot(res.snapshot, false);
+    else await pollSnapshot(false);
+    showToast(armed ? `Started bot in ARMED mode on ${acctDesc}.` : `Started bot in Paper Shadow mode on ${acctDesc}.`);
   } catch (e) {
     showToast(e.message, true);
   }

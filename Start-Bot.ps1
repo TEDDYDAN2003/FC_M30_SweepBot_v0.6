@@ -16,6 +16,8 @@ param(
     [string]$Mode = "Paper",
     [string]$Config = "",
     [string[]]$Symbols = @(),
+    [long]$Login = 0,
+    [string]$Server = "",
     [double]$PollSeconds = 1.5
 )
 
@@ -40,6 +42,8 @@ $env:PYTHONUNBUFFERED = "1"
 if ($Mode -eq "Preflight") {
     $cliArgs = @("-m", "lrbot.cli", "preflight", "--config", $Config)
     if ($Symbols.Count -gt 0) { $cliArgs += @("--symbols") + $Symbols }
+    if ($Login -gt 0) { $cliArgs += @("--login", "$Login") }
+    if ($Server) { $cliArgs += @("--server", $Server) }
     Write-Host "Running Read-Only MT5 Preflight — DEMO or REAL auto-detect (Config: $Config) ..." -ForegroundColor Cyan
     & $py @cliArgs
     exit $LASTEXITCODE
@@ -47,6 +51,8 @@ if ($Mode -eq "Preflight") {
 
 $cliArgs = @("-m", "lrbot.cli", "run", "--config", $Config, "--poll-seconds", "$PollSeconds")
 if ($Symbols.Count -gt 0) { $cliArgs += @("--symbols") + $Symbols }
+if ($Login -gt 0) { $cliArgs += @("--login", "$Login") }
+if ($Server) { $cliArgs += @("--server", $Server) }
 if ($Mode -in @("Live", "Demo", "Real")) {
     $cliArgs += "--arm"
     Write-Host "Starting FC M30 Sweep Bot in ARMED LIVE mode — auto-detects connected DEMO or REAL MT5 account (Config: $Config)" -ForegroundColor Green

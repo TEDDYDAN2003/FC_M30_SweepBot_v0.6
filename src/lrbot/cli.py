@@ -42,11 +42,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_pre.add_argument("--config", default="config.yaml")
     p_pre.add_argument("--symbols", nargs="+", help="Optional subset of configured symbol keys")
     p_pre.add_argument("--timeframes", nargs="+", choices=ALLOWED_PARENT_TFS)
+    p_pre.add_argument("--login", type=int, default=None, help="Optional saved MT5 account login to switch to")
+    p_pre.add_argument("--server", default=None, help="Optional MT5 broker server matching --login")
 
     p_run = sub.add_parser("run", help="Start M30 Sweep scanner (paper observer unless --arm / --arm-live / --arm-demo)")
     p_run.add_argument("--config", default="config.yaml")
     p_run.add_argument("--symbols", nargs="+", help="Optional subset of configured symbol keys")
     p_run.add_argument("--timeframes", nargs="+", choices=ALLOWED_PARENT_TFS)
+    p_run.add_argument("--login", type=int, default=None, help="Optional saved MT5 account login to run on")
+    p_run.add_argument("--server", default=None, help="Optional MT5 broker server matching --login")
     p_run.add_argument(
         "--arm",
         "--arm-live",
@@ -181,7 +185,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     mt5 = _import_mt5()
-    connect_mt5(mt5, cfg.mt5.terminal_path)
+    connect_mt5(
+        mt5,
+        cfg.mt5.terminal_path,
+        login=getattr(args, "login", None),
+        server=getattr(args, "server", None),
+    )
     try:
         if args.command == "preflight":
             report = run_preflight(

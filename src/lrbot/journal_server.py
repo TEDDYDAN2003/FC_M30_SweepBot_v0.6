@@ -27,6 +27,7 @@ from urllib.parse import urlparse
 import webbrowser
 
 from . import __version__
+from .accounts import discover_mt5_accounts, record_known_account, switch_mt5_account
 from .broker import describe_account
 from .desk import account_runtime_dir, parse_batch_comment, resolve_symbol_catalogue
 from .feed import fetch_bars, fetch_tick
@@ -94,6 +95,8 @@ class ManagedBotProcess:
         self._lock = threading.Lock()
         self._proc: subprocess.Popen[str] | None = None
         self._armed: bool = False
+        self._target_login: int | None = None
+        self._target_server: str = ""
         self._started_utc: str = ""
         self._command: list[str] = []
         self._logs: deque[str] = deque(maxlen=200)
@@ -110,7 +113,13 @@ class ManagedBotProcess:
         except OSError:
             pass
 
-    def start(self, *, armed: bool) -> dict[str, Any]:
+    def start(
+        self,
+        *,
+        armed: bool,
+        login: int | None = None,
+        server: str | None = None,
+    ) -> dict[str, Any]:
         with self._lock:
             if self._proc is not None and self._proc.poll() is None:
                 raise RuntimeError("Bot process is already running.")
@@ -122,6 +131,10 @@ class ManagedBotProcess:
                 "--config",
                 str(self.config_path),
             ]
+            if login is not None and int(login) > 0:
+                cmd.extend(["--login", str(int(login))])
+                if server:
+                    cmd.extend(["--server", str(server).strip()])
             if armed:
                 cmd.append("--arm")
             env = dict(os.environ)
@@ -142,10 +155,15 @@ class ManagedBotProcess:
             )
             self._proc = proc
             self._armed = armed
+            self._target_login = int(login) if login and int(login) > 0 else None
+            self._target_server = str(server or "").strip()
             self._started_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
             self._command = cmd
             self._logs.clear()
-            self._logs.append(f"[{self._started_utc}] Launched PID={proc.pid} ({'ARMED LIVE (DEMO/REAL)' if armed else 'PAPER SHADOW'})")
+            acct_tag = f" on MT5 #{self._target_login}" + (f" ({self._target_server})" if self._target_server else "") if self._target_login else ""
+            self._logs.append(
+                f"[{self._started_utc}] Launched PID={proc.pid} ({'ARMED LIVE (DEMO/REAL)' if armed else 'PAPER SHADOW'}{acct_tag})"
+            )
             t = threading.Thread(target=self._reader, args=(proc,), daemon=True)
             t.start()
             return self.status_unlocked()
@@ -174,6 +192,8 @@ class ManagedBotProcess:
             "pid": proc.pid if running else None,
             "exit_code": None if running else (proc.returncode if proc is not None else None),
             "armed": self._armed if running else False,
+            "target_login": self._target_login if running else None,
+            "target_server": self._target_server if running else "",
             "started_utc": self._started_utc,
             "command": " ".join(self._command),
             "console_tail": list(self._logs)[-80:],
@@ -193,6 +213,7 @@ class JournalService:
         *,
         mt5_module: Any | None = None,
         auto_import_mt5: bool = True,
+        extra_terminal_dirs: list[Path] | None = None,
     ) -> None:
         self.config_path = Path(config_path).resolve()
         self.root_dir = self.config_path.parent
@@ -201,6 +222,7 @@ class JournalService:
         self._lock = threading.RLock()
         self._mt5 = mt5_module
         self._auto_import_mt5 = auto_import_mt5
+        self._extra_terminal_dirs = list(extra_terminal_dirs) if extra_terminal_dirs else []
         self._mt5_connected = False
         self._mt5_error = ""
         self._mt5_initialized_by_us = False
@@ -208,9 +230,12 @@ class JournalService:
         raw_data_dir = Path(self.eff_cfg.journal.data_dir)
         self.base_data_dir = raw_data_dir if raw_data_dir.is_absolute() else (self.root_dir / raw_data_dir).resolve()
         self.base_data_dir.mkdir(parents=True, exist_ok=True)
+        self._registry_path = self.base_data_dir / "known_accounts.json"
 
         self._store: JournalStore = JournalStore(_detect_latest_journal_dir(self.base_data_dir))
         self._account: dict[str, Any] | None = None
+        self._available_accounts: list[dict[str, Any]] = []
+        self._last_accounts_scan_s: float = 0.0
         self._broker_catalogue: dict[str, str | None] = {}
         self._quotes: dict[str, dict[str, Any]] = {}
         self._bias_cache: dict[str, dict[str, str]] = {}
@@ -222,6 +247,7 @@ class JournalService:
         self._stop_event = threading.Event()
         self._poll_thread: threading.Thread | None = None
         self.bot = ManagedBotProcess(self.root_dir, self.config_path)
+        self._refresh_accounts_unlocked(force=True)
 
     def _ensure_mt5(self) -> Any | None:
         if self._mt5 is not None:
@@ -266,6 +292,22 @@ class JournalService:
     def _reload_config_unlocked(self) -> None:
         self.base_cfg, self.eff_cfg, self.overrides_path, self.overrides = load_effective_config(self.config_path)
 
+    def _refresh_accounts_unlocked(self, *, force: bool = False) -> None:
+        now_s = time.time()
+        if not force and (now_s - self._last_accounts_scan_s) < 20.0:
+            return
+        self._last_accounts_scan_s = now_s
+        try:
+            self._available_accounts = discover_mt5_accounts(
+                self._mt5 if self._mt5_connected else None,
+                self.base_data_dir,
+                active_account=self._account,
+                registry_path=self._registry_path,
+                extra_terminal_dirs=self._extra_terminal_dirs,
+            )
+        except Exception:
+            pass
+
     def poll_once(self, *, force_bias: bool = False) -> dict[str, Any]:
         """Execute one live MT5 poll + real-time closed-trade journal sync."""
         with self._lock:
@@ -275,12 +317,14 @@ class JournalService:
             self._last_poll_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
             if mt5 is None:
+                self._refresh_accounts_unlocked(force=force_bias)
                 return {"connected": False, "error": self._mt5_error}
 
             acct = mt5.account_info()
             if acct is None:
                 self._mt5_connected = False
                 self._mt5_error = "MT5 terminal disconnected — waiting for reconnect..."
+                self._refresh_accounts_unlocked(force=force_bias)
                 return {"connected": False, "error": self._mt5_error}
 
             term = mt5.terminal_info() if hasattr(mt5, "terminal_info") else None
@@ -291,6 +335,11 @@ class JournalService:
                 **acct_desc,
                 "trade_mode": acct_desc["account_type"],
             }
+            try:
+                record_known_account(self._registry_path, self._account, source="mt5_live")
+            except Exception:
+                pass
+            self._refresh_accounts_unlocked(force=force_bias)
 
             # Ensure SQLite store is bound to this exact MT5 account
             target_jdir = account_journal_dir(self.base_data_dir, login, server)
@@ -512,10 +561,11 @@ class JournalService:
             bot_status = self.bot.status()
             ext = self._detect_external_bot_activity()
             cfg_rel = self.config_path.name
+            login_arg = f" -Login {self._account['login']}" if self._account and self._account.get("login") else ""
             ps_commands = {
-                "preflight": f".\\Start-Bot.ps1 -Mode Preflight -Config .\\{cfg_rel}",
-                "paper": f".\\Start-Bot.ps1 -Mode Paper -Config .\\{cfg_rel}",
-                "live": f".\\Start-Bot.ps1 -Mode Live -Config .\\{cfg_rel}",
+                "preflight": f".\\Start-Bot.ps1 -Mode Preflight -Config .\\{cfg_rel}{login_arg}",
+                "paper": f".\\Start-Bot.ps1 -Mode Paper -Config .\\{cfg_rel}{login_arg}",
+                "live": f".\\Start-Bot.ps1 -Mode Live -Config .\\{cfg_rel}{login_arg}",
                 "journal": f".\\Start-Journal.ps1 -Config .\\{cfg_rel}",
                 "all": f".\\Start-All.ps1 -BotMode Live -Config .\\{cfg_rel}",
             }
@@ -548,6 +598,7 @@ class JournalService:
                     "connected": self._mt5_connected,
                     "error": self._mt5_error,
                     "account": self._account,
+                    "accounts": list(self._available_accounts),
                     "last_sync": self._last_sync_result,
                 },
                 "symbols": symbol_rows,
@@ -637,6 +688,68 @@ class JournalService:
             if mt5 is None:
                 raise RuntimeError(self._mt5_error or "MT5 terminal is not connected.")
             return run_preflight(mt5, self.eff_cfg)
+
+    def rescan_accounts(self) -> dict[str, Any]:
+        with self._lock:
+            self._ensure_mt5()
+            self._refresh_accounts_unlocked(force=True)
+            return self.build_snapshot()
+
+    def switch_account(self, login: int, server: str = "") -> dict[str, Any]:
+        """Switch the connected MT5 terminal to a saved MT5 account & rebind journal DB."""
+        with self._lock:
+            if self.bot.status()["managed_running"]:
+                raise RuntimeError("Stop the running bot before switching MT5 accounts.")
+            mt5 = self._ensure_mt5()
+            if mt5 is None:
+                raise RuntimeError(self._mt5_error or "MT5 terminal is not connected.")
+            target_login = int(login)
+            target_server = (server or "").strip()
+            if not target_server:
+                for row in self._available_accounts:
+                    if int(row.get("login") or 0) == target_login and row.get("server"):
+                        target_server = str(row["server"])
+                        break
+            acct_desc = switch_mt5_account(mt5, target_login, target_server)
+            self._account = {**acct_desc, "trade_mode": acct_desc["account_type"]}
+            self._quotes.clear()
+            self._bias_cache.clear()
+            self._open_positions = []
+            try:
+                record_known_account(self._registry_path, self._account, source="mt5_live")
+            except Exception:
+                pass
+            self.poll_once(force_bias=True)
+            return self.build_snapshot()
+
+    def start_bot_for_account(
+        self,
+        *,
+        armed: bool,
+        login: int | None = None,
+        server: str | None = None,
+    ) -> dict[str, Any]:
+        """Ensure MT5 is connected to the chosen account, then launch the bot on it."""
+        with self._lock:
+            target_login = int(login) if login and int(login) > 0 else None
+            target_server = (server or "").strip()
+            if target_login is not None:
+                if not target_server:
+                    for row in self._available_accounts:
+                        if int(row.get("login") or 0) == target_login and row.get("server"):
+                            target_server = str(row["server"])
+                            break
+                cur_login = int(self._account["login"]) if self._account and self._account.get("login") else 0
+                if cur_login != target_login:
+                    self.switch_account(target_login, target_server)
+                    if self._account and self._account.get("server"):
+                        target_server = str(self._account["server"])
+            elif self._account and self._account.get("login"):
+                target_login = int(self._account["login"])
+                target_server = str(self._account.get("server") or "")
+
+            bot_st = self.bot.start(armed=armed, login=target_login, server=target_server or None)
+            return {"bot": bot_st, "snapshot": self.build_snapshot()}
 
     def toggle_kill_switch(self, active: bool) -> dict[str, Any]:
         with self._lock:
@@ -762,10 +875,23 @@ def make_handler(service: JournalService):
                     res = service.set_note(pos_id, note)
                     self._send_json(HTTPStatus.OK, {"ok": True, "note": res})
                     return
+                if path == "/api/account/select":
+                    login = int(body["login"])
+                    server = str(body.get("server") or "")
+                    snap = service.switch_account(login, server)
+                    self._send_json(HTTPStatus.OK, {"ok": True, "snapshot": snap})
+                    return
+                if path == "/api/account/rescan":
+                    snap = service.rescan_accounts()
+                    self._send_json(HTTPStatus.OK, {"ok": True, "snapshot": snap})
+                    return
                 if path == "/api/bot/start":
                     armed = bool(body.get("armed", False))
-                    st = service.bot.start(armed=armed)
-                    self._send_json(HTTPStatus.OK, {"ok": True, "bot": st})
+                    raw_login = body.get("login")
+                    login = int(raw_login) if raw_login not in (None, "", 0, "0") else None
+                    server = str(body.get("server") or "").strip() or None
+                    res = service.start_bot_for_account(armed=armed, login=login, server=server)
+                    self._send_json(HTTPStatus.OK, {"ok": True, **res})
                     return
                 if path == "/api/bot/stop":
                     st = service.bot.stop()
