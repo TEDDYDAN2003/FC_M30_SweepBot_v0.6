@@ -268,11 +268,15 @@ def test_per_symbol_m30_config_and_overrides(tmp_path: Path):
         "LONDON",
         "LDN_NY_OVERLAP",
     ]
-    assert cfg.sessions_for_symbol("US30").trading_sessions.allowed_sessions == [
-        "LDN_NY_OVERLAP",
-        "NEW_YORK",
-    ]
-    assert cfg.sessions_for_symbol("BTCUSD").trading_sessions.enabled is False
+    # Unsupported indices, crypto & retired pairs are excluded from the catalogue
+    assert list(cfg.strategy.symbols.keys()) == ["XAUUSD", "EURUSD", "AUDUSD", "USDCAD", "EURJPY"]
+    for removed in ("US30", "NAS100", "BTCUSD", "GBPUSD", "USDJPY", "GBPJPY", "XAGUSD"):
+        assert removed not in cfg.strategy.symbols
+
+    # Stale override files referencing removed symbols load gracefully without crashing
+    stale_ov = JournalOverrides(enabled_symbols=["XAUUSD", "US30"])
+    eff_stale = apply_overrides(cfg, stale_ov)
+    assert eff_stale.strategy.enabled == ["XAUUSD"]
 
     # Sibling overrides save/apply without touching YAML
     ov_path = tmp_path / "config.journal.overrides.json"
@@ -447,19 +451,23 @@ def test_http_journal_server_api_end_to_end(tmp_path: Path):
 
     base = f"http://127.0.0.1:{port}"
     try:
-        # 1. GET / serves offline HTML UI
+        # 1. GET / serves offline institutional HTML UI (sidebar, theme switcher, dashboards)
         with urlopen(f"{base}/") as resp:
             assert resp.status == 200
             html = resp.read().decode("utf-8")
             assert "FC M30 Sweep Desk" in html
+            assert 'class="sidebar"' in html
+            assert '[data-theme="light"]' in html
+            assert 'id="view-overview"' in html
+            assert 'id="sessionAdvisory"' in html
             assert "Batch Entries" in html
 
-        # 2. GET /api/snapshot returns live MT5 account & checklist
+        # 2. GET /api/snapshot returns live MT5 account & clean 5-symbol Gold/FX checklist
         with urlopen(f"{base}/api/snapshot") as resp:
             snap = json.loads(resp.read().decode("utf-8"))
             assert snap["mt5"]["connected"] is True
             assert snap["mt5"]["account"]["login"] == 90012345
-            assert len(snap["symbols"]) >= 10
+            assert len(snap["symbols"]) == 5
 
         # 3. POST /api/config updates checklist to XAUUSD (batch=5, lots=0.04) + AUDUSD (batch=2)
         payload = json.dumps(
@@ -702,26 +710,26 @@ def test_per_symbol_session_dropdown_and_live_do_not_trade_advisory(tmp_path: Pa
     ts_rollover = datetime(2026, 6, 10, 22, 30, tzinfo=timezone.utc).timestamp() # Rollover blackout
     ts_weekend = datetime(2026, 6, 13, 12, 0, tzinfo=timezone.utc).timestamp()   # Saturday
 
-    # Asia: XAUUSD allowed, EURUSD blocked, US30 blocked, BTCUSD allowed
+    # Asia: XAUUSD allowed; FX majors blocked
     assert cfg.sessions_for_symbol("XAUUSD").evaluate_session(ts_asia, tz).entry_allowed is True
     assert cfg.sessions_for_symbol("EURUSD").evaluate_session(ts_asia, tz).entry_allowed is False
-    assert cfg.sessions_for_symbol("US30").evaluate_session(ts_asia, tz).entry_allowed is False
-    assert cfg.sessions_for_symbol("BTCUSD").evaluate_session(ts_asia, tz).entry_allowed is True
+    assert cfg.sessions_for_symbol("AUDUSD").evaluate_session(ts_asia, tz).entry_allowed is False
+    assert cfg.sessions_for_symbol("USDCAD").evaluate_session(ts_asia, tz).entry_allowed is False
+    assert cfg.sessions_for_symbol("EURJPY").evaluate_session(ts_asia, tz).entry_allowed is False
 
-    # London-NY Overlap: all active symbols allowed
+    # London-NY Overlap: all supported Gold & FX symbols allowed
     assert cfg.sessions_for_symbol("XAUUSD").evaluate_session(ts_overlap, tz).entry_allowed is True
     assert cfg.sessions_for_symbol("EURUSD").evaluate_session(ts_overlap, tz).entry_allowed is True
-    assert cfg.sessions_for_symbol("US30").evaluate_session(ts_overlap, tz).entry_allowed is True
+    assert cfg.sessions_for_symbol("AUDUSD").evaluate_session(ts_overlap, tz).entry_allowed is True
 
-    # Post-London NY: XAUUSD & EURUSD BOTH blocked; US30 & BTCUSD allowed
+    # Post-London NY: ALL supported Gold & FX symbols blocked by default
     assert cfg.sessions_for_symbol("XAUUSD").evaluate_session(ts_post_ldn, tz).entry_allowed is False
     assert cfg.sessions_for_symbol("EURUSD").evaluate_session(ts_post_ldn, tz).entry_allowed is False
-    assert cfg.sessions_for_symbol("US30").evaluate_session(ts_post_ldn, tz).entry_allowed is True
-    assert cfg.sessions_for_symbol("BTCUSD").evaluate_session(ts_post_ldn, tz).entry_allowed is True
+    assert cfg.sessions_for_symbol("AUDUSD").evaluate_session(ts_post_ldn, tz).entry_allowed is False
 
-    # Daily Rollover: ALL symbols blocked (including 24h BTCUSD)
+    # Daily Rollover: ALL symbols blocked
     assert cfg.sessions_for_symbol("XAUUSD").evaluate_session(ts_rollover, tz).entry_allowed is False
-    assert cfg.sessions_for_symbol("BTCUSD").evaluate_session(ts_rollover, tz).entry_allowed is False
+    assert cfg.sessions_for_symbol("EURUSD").evaluate_session(ts_rollover, tz).entry_allowed is False
 
     # 2. Live Journal dropdown presets + save + reset round-trip
     local_cfg = tmp_path / "config.live.local.yaml"
@@ -732,11 +740,13 @@ def test_per_symbol_session_dropdown_and_live_do_not_trade_advisory(tmp_path: Pa
         assert len(snap0["session_presets"]) >= 6
         assert "session_advisory" in snap0
         by_sym0 = {r["symbol_key"]: r for r in snap0["symbols"]}
+        assert list(by_sym0.keys()) == ["XAUUSD", "EURUSD", "AUDUSD", "USDCAD", "EURJPY"]
         assert by_sym0["XAUUSD"]["session_preset"] == "ASIA_LONDON_OVERLAP"
         assert by_sym0["XAUUSD"]["default_session_preset"] == "ASIA_LONDON_OVERLAP"
         assert by_sym0["EURUSD"]["session_preset"] == "LONDON_OVERLAP"
-        assert by_sym0["US30"]["session_preset"] == "OVERLAP_NY"
-        assert by_sym0["BTCUSD"]["session_preset"] == "ALL_24H"
+        assert by_sym0["AUDUSD"]["session_preset"] == "LONDON_OVERLAP"
+        assert by_sym0["USDCAD"]["session_preset"] == "LONDON_OVERLAP"
+        assert by_sym0["EURJPY"]["session_preset"] == "LONDON_OVERLAP"
 
         # User changes EURUSD -> OVERLAP_ONLY and XAUUSD -> ALL_24H from dropdown
         snap1 = svc.update_config(

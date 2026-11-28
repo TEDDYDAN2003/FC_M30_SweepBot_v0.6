@@ -50,7 +50,7 @@ SESSION_PRESETS: tuple[dict[str, object], ...] = (
     },
     {
         "key": "OVERLAP_NY",
-        "label": "Overlap + NY (US Cash)",
+        "label": "Overlap + NY",
         "use_session_filter": True,
         "allowed_sessions": ["LDN_NY_OVERLAP", "NEW_YORK"],
     },
@@ -509,7 +509,7 @@ def build_session_advisory(
         active_label = "London–NY Overlap"
         is_dnt = False
         headline = "Prime Trading Window — London–NY Overlap"
-        message = "Best liquidity and cleanest moves of the day across Gold, FX, and US Indices."
+        message = "Best liquidity and cleanest moves of the day across Gold and FX pairs."
 
     return {
         "severity": severity,

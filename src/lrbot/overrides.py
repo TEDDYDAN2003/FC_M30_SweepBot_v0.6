@@ -120,11 +120,11 @@ def apply_overrides(base_cfg: RootConfig, overrides: JournalOverrides) -> RootCo
             updates["breakeven_rr"] = float(ov.breakeven_rr)
         new_symbols[sym_key] = prof.model_copy(update=updates) if updates else prof
 
-    enabled = (
-        list(overrides.enabled_symbols)
-        if overrides.enabled_symbols is not None
-        else list(base_cfg.strategy.enabled)
-    )
+    if overrides.enabled_symbols is not None:
+        filtered = [s for s in overrides.enabled_symbols if s in new_symbols]
+        enabled = filtered if filtered else list(base_cfg.strategy.enabled)
+    else:
+        enabled = list(base_cfg.strategy.enabled)
     limits_updates: dict[str, Any] = {}
     if overrides.max_total_positions is not None:
         limits_updates["max_total_positions"] = int(overrides.max_total_positions)

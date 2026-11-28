@@ -1,634 +1,1120 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>FC M30 Sweep Desk — Local MT5 Journal & Batch Control</title>
+<title>FC M30 Sweep Desk — Institutional MT5 Journal &amp; Execution</title>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem('fc_desk_theme');
+    if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+  } catch (e) {}
+})();
+</script>
 <style>
-  :root {
-    --bg: #0b0f17;
-    --bg2: #111827;
-    --card: #151e2e;
-    --card2: #1a2438;
-    --border: #24324a;
-    --border-strong: #33486b;
-    --text: #e6edf7;
-    --muted: #8fa3bf;
-    --dim: #647792;
-    --accent: #38bdf8;
-    --accent-bg: rgba(56, 189, 248, 0.12);
-    --green: #22c55e;
-    --green-bg: rgba(34, 197, 94, 0.14);
-    --red: #ef4444;
-    --red-bg: rgba(239, 68, 68, 0.14);
-    --amber: #f59e0b;
-    --amber-bg: rgba(245, 158, 11, 0.14);
-    --purple: #a78bfa;
-    --purple-bg: rgba(167, 139, 250, 0.14);
-    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+  /* =========================================================================
+     THEME TOKENS — Obsidian Dark & Swiss Institutional Light
+     ========================================================================= */
+  :root, [data-theme="dark"] {
+    --bg: #090b10;
+    --bg-subtle: #0e1118;
+    --surface: #11151f;
+    --surface-2: #161b28;
+    --surface-hover: #1c2233;
+    --sidebar-bg: #0c0f16;
+    --header-bg: rgba(12, 15, 22, 0.88);
+    --border: #1e2536;
+    --border-strong: #2d374e;
+    --text: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-dim: #64748b;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --accent-soft: rgba(59, 130, 246, 0.14);
+    --accent-text: #93c5fd;
+    --pos: #10b981;
+    --pos-soft: rgba(16, 185, 129, 0.14);
+    --pos-text: #6ee7b7;
+    --neg: #f43f5e;
+    --neg-soft: rgba(244, 63, 94, 0.14);
+    --neg-text: #fda4af;
+    --warn: #f59e0b;
+    --warn-soft: rgba(245, 158, 11, 0.14);
+    --warn-text: #fcd34d;
+    --real: #8b5cf6;
+    --real-soft: rgba(139, 92, 246, 0.16);
+    --real-text: #c4b5fd;
+    --grid-line: #1f2738;
+    --console-bg: #07090d;
+    --console-text: #cbd5e1;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.32);
+    --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.45);
+    --input-bg: #0b0e15;
+    --row-selected: rgba(16, 185, 129, 0.06);
+    --chip-bg: rgba(255, 255, 255, 0.05);
   }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 13px; line-height: 1.45; }
-  a { color: var(--accent); text-decoration: none; }
-  button, input, select, textarea { font-family: inherit; font-size: 12.5px; color: var(--text); }
 
-  /* Layout */
+  [data-theme="light"] {
+    --bg: #f4f6f9;
+    --bg-subtle: #edf1f6;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --surface-hover: #f1f5f9;
+    --sidebar-bg: #ffffff;
+    --header-bg: rgba(255, 255, 255, 0.90);
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --text-secondary: #475569;
+    --text-dim: #64748b;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: rgba(37, 99, 235, 0.10);
+    --accent-text: #1d4ed8;
+    --pos: #059669;
+    --pos-soft: rgba(5, 150, 105, 0.10);
+    --pos-text: #047857;
+    --neg: #dc2626;
+    --neg-soft: rgba(220, 38, 38, 0.10);
+    --neg-text: #b91c1c;
+    --warn: #d97706;
+    --warn-soft: rgba(217, 119, 6, 0.11);
+    --warn-text: #b45309;
+    --real: #7c3aed;
+    --real-soft: rgba(124, 58, 237, 0.10);
+    --real-text: #6d28d9;
+    --grid-line: #e2e8f0;
+    --console-bg: #0f172a;
+    --console-text: #e2e8f0;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 12px 32px rgba(15, 23, 42, 0.12);
+    --input-bg: #ffffff;
+    --row-selected: rgba(5, 150, 105, 0.05);
+    --chip-bg: rgba(15, 23, 42, 0.045);
+  }
+
+  :root {
+    --sidebar-w: 256px;
+    --header-h: 58px;
+    --radius-sm: 6px;
+    --radius: 10px;
+    --radius-lg: 12px;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: var(--sans); font-size: 13px; line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+  a { color: var(--accent-text); text-decoration: none; }
+  button, input, select { font-family: inherit; font-size: 12.5px; color: var(--text); }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--text-secondary); }
+  .dim { color: var(--text-dim); }
+  .pos { color: var(--pos) !important; }
+  .neg { color: var(--neg) !important; }
+  .neu { color: var(--text) !important; }
+  .hidden { display: none !important; }
+
+  /* =========================================================================
+     APP SHELL: FIXED SIDEBAR + MAIN WORKSPACE
+     ========================================================================= */
+  .shell {
+    display: flex;
+    min-height: 100vh;
+  }
+
+  .sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0; width: var(--sidebar-w);
+    background: var(--sidebar-bg);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    z-index: 40;
+    transition: transform 0.2s ease;
+  }
+
+  .sb-brand {
+    height: var(--header-h);
+    padding: 0 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 11px;
+  }
+  .sb-mark {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    display: grid; place-items: center; flex-shrink: 0;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+  }
+  .sb-brand-txt { min-width: 0; }
+  .sb-brand-name {
+    font-size: 13.5px; font-weight: 700; letter-spacing: -0.01em;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .sb-ver {
+    font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 4px;
+    background: var(--accent-soft); color: var(--accent-text); font-family: var(--mono);
+  }
+  .sb-brand-sub { font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .sb-scroll {
+    flex: 1; overflow-y: auto; padding: 14px 12px;
+    display: flex; flex-direction: column; gap: 18px;
+  }
+
+  .nav-group-lbl {
+    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--text-dim); padding: 0 10px 6px;
+  }
+  .nav-list { display: flex; flex-direction: column; gap: 2px; }
+  .nav-item {
+    width: 100%; border: 1px solid transparent; background: transparent;
+    color: var(--text-secondary);
+    padding: 8px 10px; border-radius: 8px;
+    display: flex; align-items: center; gap: 10px;
+    cursor: pointer; font-size: 12.8px; font-weight: 500; text-align: left;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  }
+  .nav-item svg { width: 16px; height: 16px; flex-shrink: 0; opacity: 0.8; }
+  .nav-item:hover { background: var(--surface-hover); color: var(--text); }
+  .nav-item.active {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    border-color: rgba(59, 130, 246, 0.25);
+    font-weight: 600;
+  }
+  .nav-item.active svg { opacity: 1; }
+  .nav-cnt {
+    margin-left: auto; font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+    padding: 1px 6px; border-radius: 999px;
+    background: var(--chip-bg); color: var(--text-secondary);
+  }
+  .nav-item.active .nav-cnt { background: rgba(59, 130, 246, 0.18); color: var(--accent-text); }
+
+  /* Sidebar Telemetry Card */
+  .sb-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 11px 12px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .sb-card-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-size: 11.5px;
+  }
+  .sb-card-title { font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-dim); font-weight: 700; }
+  .sb-acct-val { font-size: 15px; font-weight: 700; font-family: var(--mono); letter-spacing: -0.02em; }
+  .sb-acct-meta { font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .sb-footer {
+    padding: 12px;
+    border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+
+  /* Theme Segmented Switch */
+  .theme-seg {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: 8px; padding: 3px;
+  }
+  .theme-opt {
+    border: none; background: transparent; color: var(--text-secondary);
+    padding: 5px 8px; border-radius: 6px; cursor: pointer;
+    font-size: 11.5px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: all 0.15s ease;
+  }
+  .theme-opt svg { width: 13px; height: 13px; }
+  .theme-opt.active {
+    background: var(--surface); color: var(--text);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* Main Area */
+  .main {
+    flex: 1;
+    margin-left: var(--sidebar-w);
+    min-width: 0;
+    display: flex; flex-direction: column;
+  }
+
   .topbar {
     position: sticky; top: 0; z-index: 30;
-    background: rgba(11, 15, 23, 0.94); backdrop-filter: blur(8px);
+    height: var(--header-h);
+    background: var(--header-bg);
+    backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--border);
-    padding: 10px 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 0 22px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
   }
-  .brand { display: flex; align-items: center; gap: 10px; }
-  .brand-logo {
-    width: 32px; height: 32px; border-radius: 8px;
-    background: linear-gradient(135deg, #0ea5e9, #6366f1);
-    display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #fff; letter-spacing: 0.4px;
+  .tb-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .tb-menu-btn {
+    display: none; border: 1px solid var(--border); background: var(--surface);
+    width: 32px; height: 32px; border-radius: 7px; cursor: pointer; place-items: center;
   }
-  .brand h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: 0.2px; }
-  .brand .sub { font-size: 11px; color: var(--muted); }
+  .tb-title-wrap { min-width: 0; }
+  .tb-title { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.2; }
+  .tb-sub { font-size: 11.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  .status-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .tb-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  /* Status Pills */
   .pill {
     display: inline-flex; align-items: center; gap: 6px;
     padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
-    border: 1px solid var(--border); background: var(--card);
+    border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary);
+    white-space: nowrap;
   }
-  .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
-  .pill.ok { border-color: rgba(34,197,94,0.4); background: var(--green-bg); color: #86efac; }
-  .pill.ok .dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
-  .pill.warn { border-color: rgba(245,158,11,0.45); background: var(--amber-bg); color: #fcd34d; }
-  .pill.warn .dot { background: var(--amber); }
-  .pill.err { border-color: rgba(239,68,68,0.5); background: var(--red-bg); color: #fca5a5; }
-  .pill.err .dot { background: var(--red); }
-  .pill.info { border-color: rgba(56,189,248,0.4); background: var(--accent-bg); color: #7dd3fc; }
+  .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-dim); flex-shrink: 0; }
+  .pill.ok { border-color: rgba(16, 185, 129, 0.35); background: var(--pos-soft); color: var(--pos-text); }
+  .pill.ok .dot { background: var(--pos); }
+  .pill.warn { border-color: rgba(245, 158, 11, 0.38); background: var(--warn-soft); color: var(--warn-text); }
+  .pill.warn .dot { background: var(--warn); }
+  .pill.err { border-color: rgba(244, 63, 94, 0.42); background: var(--neg-soft); color: var(--neg-text); }
+  .pill.err .dot { background: var(--neg); }
+  .pill.info { border-color: rgba(59, 130, 246, 0.35); background: var(--accent-soft); color: var(--accent-text); }
   .pill.info .dot { background: var(--accent); }
-  .pill.real { border-color: rgba(167,139,250,0.55); background: var(--purple-bg); color: #ddd6fe; }
-  .pill.real .dot { background: var(--purple); box-shadow: 0 0 8px var(--purple); }
+  .pill.real { border-color: rgba(139, 92, 246, 0.42); background: var(--real-soft); color: var(--real-text); }
+  .pill.real .dot { background: var(--real); }
 
-  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  /* Buttons */
   .btn {
-    border: 1px solid var(--border-strong); background: var(--card2); color: var(--text);
-    padding: 6px 11px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 12px;
-    transition: all 0.15s ease; display: inline-flex; align-items: center; gap: 5px;
+    border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+    padding: 6px 11px; border-radius: 7px; cursor: pointer;
+    font-weight: 600; font-size: 12px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+    white-space: nowrap;
   }
-  .btn:hover { background: #22304a; border-color: var(--accent); }
+  .btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+  .btn:hover { background: var(--surface-hover); border-color: var(--accent); }
+  .btn:active { transform: translateY(0.5px); }
   .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
-  .btn.primary:hover { background: #0369a1; }
-  .btn.green { background: #15803d; border-color: #22c55e; color: #fff; }
-  .btn.green:hover { background: #166534; }
-  .btn.amber { background: #b45309; border-color: #f59e0b; color: #fff; }
-  .btn.amber:hover { background: #92400e; }
-  .btn.danger { background: #991b1b; border-color: #ef4444; color: #fff; }
-  .btn.danger:hover { background: #7f1d1d; }
-  .btn.ghost { background: transparent; border-color: var(--border); color: var(--muted); }
-  .btn.ghost:hover { color: var(--text); border-color: var(--border-strong); }
-  .btn.sm { padding: 4px 8px; font-size: 11.5px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn.green { background: #059669; border-color: #059669; color: #fff; }
+  .btn.green:hover { background: #047857; border-color: #047857; }
+  .btn.amber { background: #d97706; border-color: #d97706; color: #fff; }
+  .btn.amber:hover { background: #b45309; border-color: #b45309; }
+  .btn.danger { background: var(--neg-soft); border-color: rgba(244, 63, 94, 0.45); color: var(--neg-text); }
+  .btn.danger:hover { background: var(--neg); border-color: var(--neg); color: #fff; }
+  .btn.danger-solid { background: #dc2626; border-color: #dc2626; color: #fff; }
+  .btn.danger-solid:hover { background: #b91c1c; }
+  .btn.ghost { background: transparent; border-color: var(--border); color: var(--text-secondary); }
+  .btn.ghost:hover { color: var(--text); background: var(--surface-hover); border-color: var(--border-strong); }
+  .btn.sm { padding: 4px 9px; font-size: 11.5px; }
+  .btn.icon-only { padding: 6px; width: 32px; height: 32px; }
 
-  .wrap { max-width: 1460px; margin: 0 auto; padding: 14px 18px 40px; }
+  /* Workspace Container */
+  .content {
+    max-width: 1440px; width: 100%;
+    margin: 0 auto; padding: 18px 22px 44px;
+  }
 
-  /* Banners */
+  /* Alert Banners */
   .banner {
-    padding: 9px 13px; border-radius: 8px; margin-bottom: 12px;
-    border: 1px solid var(--border); background: var(--card);
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 10px 14px; border-radius: var(--radius); margin-bottom: 14px;
+    border: 1px solid var(--border); background: var(--surface);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    box-shadow: var(--shadow-sm);
   }
-  .banner.err { border-color: rgba(239,68,68,0.5); background: rgba(127,29,29,0.28); color: #fecaca; }
-  .banner.warn { border-color: rgba(245,158,11,0.45); background: rgba(120,53,15,0.25); color: #fde68a; }
-  .banner.ok { border-color: rgba(34,197,94,0.42); background: rgba(20,83,45,0.22); color: #dcfce7; }
+  .banner.err { border-color: rgba(244, 63, 94, 0.5); background: var(--neg-soft); color: var(--neg-text); }
+  .banner.warn { border-color: rgba(245, 158, 11, 0.45); background: var(--warn-soft); color: var(--warn-text); }
+
+  /* Live Session Advisory Strip (Clean, Zero Stats) */
   .advisory {
-    padding: 11px 14px; border-radius: 10px; margin-bottom: 12px;
-    border: 1px solid var(--border); background: var(--card);
-    display: flex; flex-direction: column; gap: 6px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    border-left-width: 4px;
+    background: var(--surface);
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow-sm);
+    display: flex; flex-direction: column; gap: 8px;
   }
-  .advisory.sev-block { border-color: rgba(239,68,68,0.65); background: rgba(127,29,29,0.30); }
-  .advisory.sev-avoid { border-color: rgba(245,158,11,0.65); background: rgba(120,53,15,0.30); }
-  .advisory.sev-caution { border-color: rgba(245,158,11,0.45); background: rgba(120,53,15,0.18); }
-  .advisory.sev-good, .advisory.sev-prime { border-color: rgba(34,197,94,0.42); background: rgba(20,83,45,0.20); }
-  .advisory-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-  .advisory-title { font-size: 13.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-  .advisory-msg { font-size: 12.2px; color: var(--text); opacity: 0.92; }
+  .advisory.sev-block { border-left-color: var(--neg); background: linear-gradient(90deg, var(--neg-soft), var(--surface) 45%); }
+  .advisory.sev-avoid { border-left-color: var(--warn); background: linear-gradient(90deg, var(--warn-soft), var(--surface) 45%); }
+  .advisory.sev-caution { border-left-color: var(--warn); background: linear-gradient(90deg, var(--warn-soft), var(--surface) 35%); }
+  .advisory.sev-good, .advisory.sev-prime { border-left-color: var(--pos); background: linear-gradient(90deg, var(--pos-soft), var(--surface) 38%); }
+
+  .advisory-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .advisory-title-group { display: flex; align-items: center; gap: 9px; }
+  .advisory-icon {
+    width: 24px; height: 24px; border-radius: 6px;
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .sev-block .advisory-icon { background: var(--neg-soft); color: var(--neg); }
+  .sev-avoid .advisory-icon, .sev-caution .advisory-icon { background: var(--warn-soft); color: var(--warn); }
+  .sev-good .advisory-icon, .sev-prime .advisory-icon { background: var(--pos-soft); color: var(--pos); }
+  .advisory-title { font-size: 13.5px; font-weight: 700; letter-spacing: -0.01em; }
+  .advisory-msg { font-size: 12.3px; color: var(--text-secondary); padding-left: 33px; margin-top: -2px; }
+  .advisory-clock { font-size: 11.5px; color: var(--text-dim); font-family: var(--mono); }
   .advisory-avoid {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
-    padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.09);
-    font-size: 11.5px; color: var(--muted);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+    padding-top: 8px; padding-left: 33px;
+    border-top: 1px solid var(--border);
+    font-size: 11.5px; color: var(--text-secondary);
   }
-  .advisory-avoid strong { color: var(--text); font-weight: 600; }
+  .avoid-label { font-weight: 700; color: var(--text); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
   .avoid-chip {
     display: inline-flex; align-items: center; gap: 5px;
-    padding: 2px 8px; border-radius: 999px; font-size: 11px;
-    background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.22);
-    color: var(--text);
+    padding: 2px 9px; border-radius: 999px; font-size: 11px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    color: var(--text-secondary);
   }
-  .sess-cell { display: inline-flex; align-items: center; gap: 6px; }
-  .sess-tag {
-    font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 4px;
-    text-transform: uppercase; letter-spacing: 0.3px;
-  }
-  .sess-tag.open { background: var(--green-bg); color: #86efac; }
-  .sess-tag.paused { background: rgba(148,163,184,0.14); color: var(--muted); }
-  .hidden { display: none !important; }
+  .avoid-chip strong { color: var(--text); font-weight: 600; }
 
-  /* KPI Strip */
+  /* KPI Grid */
   .kpi-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px;
-    margin-bottom: 14px;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
   }
-  .kpi {
-    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-    padding: 10px 12px;
-  }
-  .kpi .lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); }
-  .kpi .val { font-size: 18px; font-weight: 700; font-family: var(--mono); margin-top: 3px; }
-  .kpi .meta { font-size: 11px; color: var(--dim); margin-top: 2px; }
-  .pos { color: var(--green) !important; }
-  .neg { color: var(--red) !important; }
-  .neu { color: var(--text) !important; }
+  @media (max-width: 1320px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 720px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-  /* Tabs */
-  .tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 14px; padding-bottom: 8px; }
-  .tab {
-    padding: 7px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 12.5px;
-    color: var(--muted); background: transparent; border: 1px solid transparent;
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 13px 14px;
+    box-shadow: var(--shadow-sm);
+    display: flex; flex-direction: column; gap: 4px;
+    min-width: 0;
   }
-  .tab:hover { color: var(--text); background: var(--card); }
-  .tab.active { color: #fff; background: var(--card2); border-color: var(--accent); }
-  .tab .cnt {
-    margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 11px;
-    background: rgba(255,255,255,0.08); color: var(--accent); font-family: var(--mono);
+  .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .kpi-lbl { font-size: 10.8px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-dim); }
+  .kpi-val {
+    font-size: 20px; font-weight: 700; font-family: var(--mono);
+    letter-spacing: -0.025em; line-height: 1.2;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .kpi-sub { font-size: 11.3px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .micro-bar {
+    height: 4px; border-radius: 999px; background: var(--bg-subtle); overflow: hidden;
+    display: flex; margin-top: 4px;
+  }
+  .micro-bar-pos { background: var(--pos); height: 100%; }
+  .micro-bar-neg { background: var(--neg); height: 100%; }
+
+  /* Dashboard Grids */
+  .grid-charts { display: grid; grid-template-columns: 1.65fr 1fr; gap: 14px; margin-bottom: 16px; }
+  .grid-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; margin-bottom: 16px; }
+  .grid-equal { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+  @media (max-width: 1120px) {
+    .grid-charts, .grid-2, .grid-equal { grid-template-columns: 1fr; }
   }
 
   /* Cards */
   .card {
-    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-    margin-bottom: 14px; overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 14px;
+    overflow: hidden;
   }
+  .grid-charts .card, .grid-2 .card, .grid-equal .card { margin-bottom: 0; }
   .card-hd {
-    padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--bg2);
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
     display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   }
-  .card-hd h2 { margin: 0; font-size: 13.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-  .card-bd { padding: 12px 14px; }
+  .card-hd-left { display: flex; align-items: center; gap: 8px; }
+  .card-hd h2 { margin: 0; font-size: 13.2px; font-weight: 700; letter-spacing: -0.01em; }
+  .card-hd .sub-tag { font-size: 11px; color: var(--text-dim); }
+  .card-bd { padding: 14px 16px; }
+  .actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
-  /* Quick Batch Toolbar */
+  /* Segmented Control (small) */
+  .seg {
+    display: inline-flex; background: var(--bg-subtle); border: 1px solid var(--border);
+    border-radius: 7px; padding: 2px; gap: 2px;
+  }
+  .seg button {
+    border: none; background: transparent; color: var(--text-secondary);
+    padding: 4px 9px; border-radius: 5px; cursor: pointer; font-size: 11.5px; font-weight: 600;
+  }
+  .seg button.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+
+  /* Charts */
+  .chart-box { width: 100%; height: 240px; position: relative; }
+  .chart-box-sm { width: 100%; height: 150px; position: relative; }
+  .chart-box svg, .chart-box-sm svg { width: 100%; height: 100%; display: block; }
+  .chart-empty {
+    height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; color: var(--text-dim); text-align: center; padding: 16px;
+    border: 1px dashed var(--border-strong); border-radius: 8px; background: var(--surface-2);
+    font-size: 12px;
+  }
+
+  /* Stat Breakdown Rows inside Cards */
+  .dist-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .dist-row { display: flex; flex-direction: column; gap: 4px; }
+  .dist-head { display: flex; justify-content: space-between; font-size: 11.5px; }
+  .dist-track { height: 6px; border-radius: 999px; background: var(--bg-subtle); overflow: hidden; display: flex; }
+
+  /* Toolbar */
   .toolbar {
     display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
-    padding: 10px 14px; background: rgba(56, 189, 248, 0.05); border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
   }
-  .field { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .field { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
   .field input[type="number"], .field input[type="text"], .field select {
-    background: var(--bg); border: 1px solid var(--border-strong); border-radius: 6px;
+    background: var(--input-bg); border: 1px solid var(--border-strong); border-radius: 6px;
     padding: 5px 8px; color: var(--text); font-family: var(--mono);
   }
-  .field input[type="number"]:focus, .field select:focus, .tbl input:focus {
-    outline: none; border-color: var(--accent);
+  .field input:focus, .field select:focus, .tbl input:focus, .tbl select:focus {
+    outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft);
   }
 
   /* Tables */
   .tbl-wrap { width: 100%; overflow-x: auto; }
   table.tbl { width: 100%; border-collapse: collapse; font-size: 12.2px; }
   table.tbl th {
-    text-align: left; padding: 8px 9px; font-size: 10.8px; text-transform: uppercase; letter-spacing: 0.5px;
-    color: var(--muted); background: var(--bg2); border-bottom: 1px solid var(--border); white-space: nowrap;
+    text-align: left; padding: 9px 11px;
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--text-dim); background: var(--surface-2);
+    border-bottom: 1px solid var(--border); white-space: nowrap;
   }
   table.tbl td {
-    padding: 7px 9px; border-bottom: 1px solid rgba(36,50,74,0.65); vertical-align: middle; white-space: nowrap;
+    padding: 9px 11px; border-bottom: 1px solid var(--border);
+    vertical-align: middle; white-space: nowrap;
   }
-  table.tbl tbody tr:hover { background: rgba(56,189,248,0.05); }
-  table.tbl tbody tr.row-checked { background: rgba(34,197,94,0.05); }
-  table.tbl tbody tr.row-retired { opacity: 0.72; }
-  table.tbl input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--green); cursor: pointer; }
+  table.tbl tbody tr:last-child td { border-bottom: none; }
+  table.tbl tbody tr:hover { background: var(--surface-hover); }
+  table.tbl tbody tr.row-checked { background: var(--row-selected); }
+  table.tbl input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--pos); cursor: pointer; }
   table.tbl input[type="number"] {
-    width: 72px; background: var(--bg); border: 1px solid var(--border-strong);
-    border-radius: 5px; padding: 4px 6px; font-family: var(--mono); text-align: right;
+    width: 72px; background: var(--input-bg); border: 1px solid var(--border-strong);
+    border-radius: 6px; padding: 5px 7px; font-family: var(--mono); text-align: right;
   }
   table.tbl input.narrow { width: 58px; }
   table.tbl select {
-    background: var(--bg); border: 1px solid var(--border-strong); border-radius: 5px;
-    padding: 4px 6px; font-size: 11.5px;
+    background: var(--input-bg); border: 1px solid var(--border-strong); border-radius: 6px;
+    padding: 5px 8px; font-size: 11.8px; color: var(--text); cursor: pointer;
   }
-  .mono { font-family: var(--mono); }
-  .muted { color: var(--muted); }
-  .dim { color: var(--dim); }
 
   /* Badges */
   .badge {
-    display: inline-block; padding: 2px 6px; border-radius: 5px; font-size: 10px; font-weight: 700;
-    letter-spacing: 0.4px; text-transform: uppercase;
+    display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 5px;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
   }
-  .b-VALIDATED { background: var(--green-bg); color: #86efac; border: 1px solid rgba(34,197,94,0.35); }
-  .b-OPTIONAL { background: var(--accent-bg); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.35); }
-  .b-EXPERIMENTAL { background: var(--amber-bg); color: #fcd34d; border: 1px solid rgba(245,158,11,0.35); }
-  .b-RETIRED { background: var(--red-bg); color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
-  .b-BUY { background: var(--green-bg); color: #86efac; }
-  .b-SELL { background: var(--red-bg); color: #fca5a5; }
-  .b-BULL { background: var(--green-bg); color: #86efac; }
-  .b-BEAR { background: var(--red-bg); color: #fca5a5; }
-  .b-FLAT { background: rgba(148,163,184,0.14); color: var(--muted); }
-  .b-WIN { background: var(--green-bg); color: #86efac; }
-  .b-LOSS { background: var(--red-bg); color: #fca5a5; }
-  .b-BE { background: rgba(148,163,184,0.14); color: var(--muted); }
+  .b-VALIDATED { background: var(--pos-soft); color: var(--pos-text); }
+  .b-OPTIONAL { background: var(--accent-soft); color: var(--accent-text); }
+  .b-EXPERIMENTAL { background: var(--warn-soft); color: var(--warn-text); }
+  .b-RETIRED { background: var(--neg-soft); color: var(--neg-text); }
+  .b-BUY, .b-BULL, .b-WIN { background: var(--pos-soft); color: var(--pos-text); }
+  .b-SELL, .b-BEAR, .b-LOSS { background: var(--neg-soft); color: var(--neg-text); }
+  .b-FLAT, .b-BE { background: var(--chip-bg); color: var(--text-secondary); }
 
-  /* Two-column grids */
-  .grid-2 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; }
-  @media (max-width: 1020px) { .grid-2 { grid-template-columns: 1fr; } }
+  .sess-cell { display: inline-flex; align-items: center; gap: 6px; }
+  .sess-tag {
+    font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 4px;
+    text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .sess-tag.open { background: var(--pos-soft); color: var(--pos-text); }
+  .sess-tag.paused { background: var(--chip-bg); color: var(--text-dim); }
 
-  /* Equity SVG */
-  .eq-box { width: 100%; height: 220px; position: relative; }
-  .eq-box svg { width: 100%; height: 100%; display: block; }
+  .dirty-pill {
+    padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+    background: var(--warn-soft); color: var(--warn-text); border: 1px solid rgba(245, 158, 11, 0.35);
+  }
 
-  /* Code / PowerShell box */
+  /* PowerShell Rows & Console */
+  .ps-label { font-size: 11px; font-weight: 600; color: var(--text-secondary); margin-bottom: 4px; }
   .ps-row {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    background: var(--bg); border: 1px solid var(--border); border-radius: 7px;
-    padding: 7px 10px; margin-bottom: 8px;
+    background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 7px;
+    padding: 7px 10px; margin-bottom: 10px;
   }
-  .ps-row code { font-family: var(--mono); font-size: 12px; color: #7dd3fc; word-break: break-all; }
-  .ps-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; font-weight: 600; }
-
-  /* Console tail */
+  .ps-row code { font-family: var(--mono); font-size: 11.8px; color: var(--accent-text); word-break: break-all; }
   .console {
-    background: #070a10; border: 1px solid var(--border); border-radius: 8px;
-    padding: 10px 12px; font-family: var(--mono); font-size: 11.5px; color: #cbd5e1;
-    max-height: 260px; overflow-y: auto; white-space: pre-wrap; word-break: break-word;
+    background: var(--console-bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px 14px; font-family: var(--mono); font-size: 11.5px; color: var(--console-text);
+    max-height: 290px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; line-height: 1.5;
   }
 
-  /* Note inline editor */
-  .note-cell { display: flex; align-items: center; gap: 4px; min-width: 190px; }
+  /* Note Inline Editor */
+  .note-cell { display: flex; align-items: center; gap: 5px; min-width: 195px; }
   .note-cell input {
-    flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 5px;
-    padding: 3px 7px; font-size: 11.5px;
+    flex: 1; background: var(--input-bg); border: 1px solid var(--border-strong); border-radius: 5px;
+    padding: 4px 7px; font-size: 11.5px;
   }
 
   /* Toast */
   #toast {
-    position: fixed; right: 18px; bottom: 18px; z-index: 90;
-    background: #0f172a; border: 1px solid var(--accent); color: #fff;
-    padding: 10px 14px; border-radius: 9px; box-shadow: 0 12px 30px rgba(0,0,0,0.45);
-    font-weight: 600; font-size: 12.5px; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    position: fixed; right: 20px; bottom: 20px; z-index: 90;
+    background: var(--surface); border: 1px solid var(--accent); color: var(--text);
+    padding: 10px 15px; border-radius: 9px; box-shadow: var(--shadow-md);
+    font-weight: 600; font-size: 12.5px; opacity: 0; pointer-events: none;
+    transform: translateY(6px); transition: opacity 0.18s ease, transform 0.18s ease;
   }
-  #toast.show { opacity: 1; }
-  #toast.err { border-color: var(--red); background: #450a0a; }
+  #toast.show { opacity: 1; transform: translateY(0); }
+  #toast.err { border-color: var(--neg); color: var(--neg-text); }
 
   /* Modal */
   .modal-bg {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 60;
-    display: flex; align-items: center; justify-content: center; padding: 18px;
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.58); backdrop-filter: blur(4px);
+    z-index: 70; display: flex; align-items: center; justify-content: center; padding: 18px;
   }
   .modal {
-    background: var(--card); border: 1px solid var(--border-strong); border-radius: 12px;
+    background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
     width: min(1060px, 96vw); max-height: 86vh; display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: var(--shadow-md);
   }
-  .modal-bd { padding: 14px; overflow-y: auto; }
-  .dirty-pill {
-    padding: 3px 9px; border-radius: 6px; font-size: 11px; font-weight: 700;
-    background: var(--amber-bg); color: #fcd34d; border: 1px solid rgba(245,158,11,0.45);
+  .modal-bd { padding: 16px; overflow-y: auto; }
+
+  /* Mobile Sidebar Backdrop */
+  .sb-backdrop {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 35;
+  }
+  @media (max-width: 960px) {
+    .sidebar { transform: translateX(-100%); }
+    .sidebar.open { transform: translateX(0); }
+    .sb-backdrop.open { display: block; }
+    .main { margin-left: 0; }
+    .tb-menu-btn { display: grid; }
+    .topbar { padding: 0 14px; }
+    .content { padding: 14px 14px 36px; }
   }
 </style>
 </head>
 <body>
 
-<div class="topbar">
-  <div class="brand">
-    <div class="brand-logo">M30</div>
-    <div>
-      <h1>FC M30 Sweep Desk &amp; MT5 Journal <span class="muted mono" id="verTag">v0.6.0</span></h1>
-      <div class="sub">Exness Real-Tick Validated M30 Pullback Liquidity-Sweep · Loopback 127.0.0.1:8765</div>
-    </div>
-  </div>
+<div class="shell">
+  <div class="sb-backdrop" id="sbBackdrop" onclick="toggleSidebar(false)"></div>
 
-  <div class="status-pills">
-    <span class="pill" id="mt5Pill"><span class="dot"></span><span id="mt5PillTxt">MT5: Connecting…</span></span>
-    <span class="pill" id="sessPill"><span class="dot"></span><span id="sessPillTxt">Session: —</span></span>
-    <span class="pill" id="botPill"><span class="dot"></span><span id="botPillTxt">Bot: Idle</span></span>
-  </div>
-
-  <div class="actions">
-    <button class="btn" onclick="runPreflight()">Preflight</button>
-    <button class="btn primary" id="btnStartPaper" onclick="startBot(false)">Start Paper</button>
-    <button class="btn green" id="btnStartLive" onclick="startBot(true)">Start Armed Live</button>
-    <button class="btn amber hidden" id="btnStopBot" onclick="stopBot()">Stop Bot</button>
-    <button class="btn ghost" onclick="syncNow()">Sync MT5</button>
-    <button class="btn danger" id="btnKill" onclick="toggleKill()">Kill Switch: OFF</button>
-  </div>
-</div>
-
-<div class="wrap">
-  <div id="killBanner" class="banner err hidden">
-    <div><strong>EMERGENCY KILL SWITCH ACTIVE</strong> — Any running scanner will immediately flatten all bot-owned positions and refuse new entries until cleared.</div>
-    <button class="btn sm" onclick="toggleKill(false)">Clear Kill Switch</button>
-  </div>
-
-  <div id="mt5Banner" class="banner warn hidden">
-    <div id="mt5BannerMsg">Waiting for MetaTrader 5 terminal… Open MT5 (logged into your Exness DEMO or REAL account) and this desk connects automatically.</div>
-    <button class="btn sm" onclick="syncNow()">Retry Connect</button>
-  </div>
-
-  <!-- Live Trading-Time & Do-Not-Trade Advisory (Simple, Clear, No Stats) -->
-  <div id="sessionAdvisory" class="advisory sev-good">
-    <div class="advisory-top">
-      <div class="advisory-title" id="advTitle">Checking current market session…</div>
-      <div class="mono muted" style="font-size:11.5px;" id="advClock"></div>
+  <!-- =====================================================================
+       PERSISTENT SIDEBAR
+       ===================================================================== -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-brand">
+      <div class="sb-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+          <polyline points="16 7 22 7 22 13"></polyline>
+        </svg>
+      </div>
+      <div class="sb-brand-txt">
+        <div class="sb-brand-name">FC M30 Sweep <span class="sb-ver" id="verTag">v0.6.0</span></div>
+        <div class="sb-brand-sub">Gold &amp; FX Execution Desk</div>
+      </div>
     </div>
-    <div class="advisory-msg" id="advMsg">Live session warnings appear here automatically during rollover, post-London NY afternoon, quiet gaps, and Asia FX hours.</div>
-    <div class="advisory-avoid" id="advAvoidList"></div>
-  </div>
 
-  <!-- KPI Strip -->
-  <div class="kpi-grid">
-    <div class="kpi">
-      <div class="lbl">MT5 Equity / Balance</div>
-      <div class="val" id="kpiEquity">—</div>
-      <div class="meta" id="kpiFloat">Floating: —</div>
-    </div>
-    <div class="kpi">
-      <div class="lbl">Realized Net PnL</div>
-      <div class="val" id="kpiNet">$0.00</div>
-      <div class="meta" id="kpiToday">Today: $0.00 (0)</div>
-    </div>
-    <div class="kpi">
-      <div class="lbl">Closed Tickets / Batches</div>
-      <div class="val" id="kpiCounts">0 / 0</div>
-      <div class="meta" id="kpiWR">Win Rate: 0.0%</div>
-    </div>
-    <div class="kpi">
-      <div class="lbl">Profit Factor</div>
-      <div class="val" id="kpiPF">0.00</div>
-      <div class="meta" id="kpiAvg">Avg/Ticket: $0.00</div>
-    </div>
-    <div class="kpi">
-      <div class="lbl">Max Closed DD</div>
-      <div class="val" id="kpiDD">$0.00</div>
-      <div class="meta" id="kpiR">Total R: —</div>
-    </div>
-    <div class="kpi">
-      <div class="lbl">Active Checklist / Batch</div>
-      <div class="val" id="kpiChecklist">0 sym</div>
-      <div class="meta" id="kpiBatchSummary">0 total tickets/wave</div>
-    </div>
-  </div>
+    <div class="sb-scroll">
+      <div>
+        <div class="nav-group-lbl">Workspace</div>
+        <div class="nav-list">
+          <button class="nav-item active" data-view="overview" onclick="switchView('overview')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="9" rx="1"></rect>
+              <rect x="14" y="3" width="7" height="5" rx="1"></rect>
+              <rect x="14" y="12" width="7" height="9" rx="1"></rect>
+              <rect x="3" y="16" width="7" height="5" rx="1"></rect>
+            </svg>
+            <span>Overview</span>
+          </button>
 
-  <!-- Tabs -->
-  <div class="tabs">
-    <button class="tab active" data-tab="symbols" onclick="switchTab('symbols')">
-      1. Symbol Checklist &amp; Batch Sizing <span class="cnt" id="cntSymbols">0</span>
-    </button>
-    <button class="tab" data-tab="journal" onclick="switchTab('journal')">
-      2. Real-Time Closed Trades Journal <span class="cnt" id="cntClosed">0</span>
-    </button>
-    <button class="tab" data-tab="live" onclick="switchTab('live')">
-      3. Open Positions &amp; PowerShell Companion <span class="cnt" id="cntOpen">0</span>
-    </button>
-  </div>
+          <button class="nav-item" data-view="symbols" onclick="switchView('symbols')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line>
+              <line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line>
+              <line x1="2" y1="14" x2="6" y2="14"></line><line x1="10" y1="8" x2="14" y2="8"></line>
+              <line x1="18" y1="16" x2="22" y2="16"></line>
+            </svg>
+            <span>Instruments &amp; Sessions</span>
+            <span class="nav-cnt" id="cntSymbols">0</span>
+          </button>
 
-  <!-- TAB 1: SYMBOL CHECKLIST & BATCH ENTRY CONFIG -->
-  <section id="tab-symbols">
-    <div class="card">
-      <div class="card-hd">
-        <h2>
-          Multi-Symbol Trading Checklist &amp; Batch Entries
-          <span id="dirtyBadge" class="dirty-pill hidden">Unsaved Edits</span>
-        </h2>
-        <div class="actions">
-          <button class="btn sm ghost" onclick="applyPreset('core')">Preset: Exness Validated (XAU + EUR)</button>
-          <button class="btn sm ghost" onclick="applyPreset('core_aud')">Preset: XAU + EUR + AUD</button>
-          <button class="btn sm ghost" onclick="resetConfig()">Reset Defaults</button>
-          <button class="btn primary" id="btnSaveCfg" onclick="saveConfig()">Save &amp; Apply to Bot</button>
+          <button class="nav-item" data-view="journal" onclick="switchView('journal')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path>
+            </svg>
+            <span>Trade Journal</span>
+            <span class="nav-cnt" id="cntClosed">0</span>
+          </button>
+
+          <button class="nav-item" data-view="live" onclick="switchView('live')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+            <span>Live Positions &amp; Ops</span>
+            <span class="nav-cnt" id="cntOpen">0</span>
+          </button>
         </div>
       </div>
 
-      <!-- Quick Batch Apply & Global Limits -->
-      <div class="toolbar">
-        <span style="font-weight:700;color:var(--accent);">Quick Batch Apply (Checked Symbols):</span>
-        <label class="field">
-          Batch Entries / Signal (1–20):
-          <input type="number" id="quickBatch" min="1" max="20" step="1" value="5" style="width:62px;" />
-        </label>
-        <button class="btn sm" onclick="applyQuickBatch()">Apply Batch Count to Checked</button>
-        <label class="field">
-          Lots / Entry:
-          <input type="number" id="quickLots" min="0.01" max="50" step="0.01" value="0.02" style="width:74px;" />
-        </label>
-        <button class="btn sm" onclick="applyQuickLots()">Apply Lots to Checked</button>
-
-        <span style="flex:1;"></span>
-
-        <label class="field" title="Hard ceiling across ALL open positions on this magic number. Must be >= sum of batch counts if multiple symbols fire together.">
-          Max Total Positions:
-          <input type="number" id="inpMaxPos" min="1" max="100" step="1" value="30" style="width:64px;" onchange="markDirty()" />
-        </label>
-        <label class="field" title="Optional daily realized loss stop in USD (0 = disabled).">
-          Daily Loss Cap ($):
-          <input type="number" id="inpDailyLoss" min="0" max="100000" step="10" value="0" style="width:76px;" onchange="markDirty()" />
-        </label>
-      </div>
-
-      <div id="capWarn" class="banner warn hidden" style="margin:10px 14px 0;"></div>
-
-      <div class="tbl-wrap">
-        <table class="tbl">
-          <thead>
-            <tr>
-              <th style="width:42px;text-align:center;">Trade</th>
-              <th>Symbol &amp; Tier</th>
-              <th>Broker</th>
-              <th>Live Bid / Ask (Spread)</th>
-              <th>H1 / H4 Bias</th>
-              <th>Lots / Entry</th>
-              <th>Batch Entries<br/><span style="font-weight:400;text-transform:none;">(per signal)</span></th>
-              <th>Total Lots<br/><span style="font-weight:400;text-transform:none;">(per signal)</span></th>
-              <th>Sessions Included</th>
-              <th>LB</th>
-              <th>TP (R)</th>
-              <th>BE (R)</th>
-              <th>Validation Notes</th>
-            </tr>
-          </thead>
-          <tbody id="symTbody"></tbody>
-        </table>
-      </div>
-      <div class="card-bd" style="border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <div class="muted" style="font-size:11.5px;">
-          Edits save atomically to <code class="mono" id="ovPathTxt">config.journal.overrides.json</code> — never overwriting your YAML.
-          A running bot (started here OR via PowerShell) hot-reloads new checklist, lot sizes &amp; batch counts within 1.5s while continuing to protect already-open trades.
-        </div>
-        <div class="mono dim" style="font-size:11px;" id="ovUpdatedTxt"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- TAB 2: REAL-TIME CLOSED TRADES JOURNAL -->
-  <section id="tab-journal" class="hidden">
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-hd">
-          <h2>Cumulative Realized Equity Curve (Closed Tickets)</h2>
-          <span class="mono muted" style="font-size:11px;" id="eqSubTxt">0 closed tickets</span>
-        </div>
-        <div class="card-bd">
-          <div class="eq-box" id="eqBox"></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-hd">
-          <h2>Performance by Symbol</h2>
-          <div class="actions">
-            <a class="btn sm ghost" href="/api/export/tickets.csv">Export tickets.csv</a>
-            <a class="btn sm ghost" href="/api/export/setups.csv">Export setups.csv</a>
+      <!-- Live Terminal Telemetry Card -->
+      <div>
+        <div class="nav-group-lbl">Terminal Status</div>
+        <div class="sb-card">
+          <div class="sb-card-row">
+            <span class="sb-card-title">MT5 Account</span>
+            <span class="pill" id="mt5Pill" style="padding:2px 8px;font-size:10.5px;"><span class="dot"></span><span id="mt5PillTxt">Connecting</span></span>
+          </div>
+          <div class="sb-acct-val tnum" id="sbEquity">—</div>
+          <div class="sb-acct-meta mono" id="sbAcctMeta">Waiting for MetaTrader 5</div>
+          <div style="height:1px;background:var(--border);margin:2px 0;"></div>
+          <div class="sb-card-row">
+            <span class="sb-card-title">Bot Engine</span>
+            <span class="pill" id="botPill" style="padding:2px 8px;font-size:10.5px;"><span class="dot"></span><span id="botPillTxt">Stopped</span></span>
+          </div>
+          <div class="sb-card-row muted" style="font-size:11px;">
+            <span>Active Symbols</span>
+            <span class="mono" id="sbActiveSummary">0 sym · 0 legs</span>
           </div>
         </div>
-        <div class="tbl-wrap" style="max-height:245px;overflow-y:auto;">
-          <table class="tbl">
-            <thead>
-              <tr>
-                <th>Symbol</th>
-                <th>Trades</th>
-                <th>Win Rate</th>
-                <th>PF</th>
-                <th style="text-align:right;">Net PnL</th>
-              </tr>
-            </thead>
-            <tbody id="bySymTbody"></tbody>
-          </table>
-        </div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-hd">
-        <div class="actions">
-          <button class="btn sm primary" id="btnViewSetups" onclick="setLedgerView('setups')">Completed Batches / Setups</button>
-          <button class="btn sm ghost" id="btnViewTickets" onclick="setLedgerView('tickets')">Individual Closed Tickets</button>
-        </div>
-        <div class="actions">
-          <select id="fltSym" onchange="renderLedgerTables()" style="background:var(--bg);border:1px solid var(--border-strong);border-radius:6px;padding:4px 8px;">
-            <option value="">All Symbols</option>
-          </select>
-          <select id="fltSide" onchange="renderLedgerTables()" style="background:var(--bg);border:1px solid var(--border-strong);border-radius:6px;padding:4px 8px;">
-            <option value="">All Sides</option>
-            <option value="BUY">BUY</option>
-            <option value="SELL">SELL</option>
-          </select>
-          <select id="fltOutcome" onchange="renderLedgerTables()" style="background:var(--bg);border:1px solid var(--border-strong);border-radius:6px;padding:4px 8px;">
-            <option value="">All Outcomes</option>
-            <option value="WIN">Winners</option>
-            <option value="LOSS">Losers</option>
-          </select>
-          <label class="field" style="margin-left:4px;cursor:pointer;" title="Show closed trades from ALL magic numbers on this MT5 account (including manual/EA trades).">
-            <input type="checkbox" id="chkAllMagic" onchange="toggleAllMagic()" /> All Magics
-          </label>
-        </div>
-      </div>
+    <div class="sb-footer">
+      <button class="btn danger" id="btnKill" onclick="toggleKill()" style="width:100%;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path><line x1="12" y1="2" x2="12" y2="12"></line>
+        </svg>
+        <span id="btnKillTxt">Kill Switch: OFF</span>
+      </button>
 
-      <!-- Setups / Batches Table -->
-      <div id="setupsWrap" class="tbl-wrap">
-        <table class="tbl">
-          <thead>
-            <tr>
-              <th>Closed (UTC)</th>
-              <th>Batch ID</th>
-              <th>Symbol</th>
-              <th>Side</th>
-              <th>Legs</th>
-              <th>Total Lots</th>
-              <th>Avg Entry → Exit</th>
-              <th>Net PnL ($)</th>
-              <th>R</th>
-              <th>Outcome</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody id="setupsTbody"></tbody>
-        </table>
-      </div>
-
-      <!-- Individual Tickets Table -->
-      <div id="ticketsWrap" class="tbl-wrap hidden">
-        <table class="tbl">
-          <thead>
-            <tr>
-              <th>Closed (UTC)</th>
-              <th>Ticket</th>
-              <th>Batch</th>
-              <th>Symbol</th>
-              <th>Side</th>
-              <th>Lots</th>
-              <th>Entry → Exit</th>
-              <th>Gross</th>
-              <th>Costs</th>
-              <th>Net PnL ($)</th>
-              <th>R</th>
-              <th>Exit Reason</th>
-              <th>Journal Note (Saved to SQLite)</th>
-            </tr>
-          </thead>
-          <tbody id="ticketsTbody"></tbody>
-        </table>
+      <div class="theme-seg" role="group" aria-label="Color Theme">
+        <button class="theme-opt" id="themeBtnDark" onclick="setTheme('dark')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          Dark
+        </button>
+        <button class="theme-opt" id="themeBtnLight" onclick="setTheme('light')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          Light
+        </button>
       </div>
     </div>
-  </section>
+  </aside>
 
-  <!-- TAB 3: OPEN POSITIONS & POWERSHELL COMPANION -->
-  <section id="tab-live" class="hidden">
-    <div class="card">
-      <div class="card-hd">
-        <h2>Live Open MT5 Positions</h2>
-        <span class="mono muted" id="openSummaryTxt">0 open</span>
-      </div>
-      <div class="tbl-wrap">
-        <table class="tbl">
-          <thead>
-            <tr>
-              <th>Ticket</th>
-              <th>Owner</th>
-              <th>Symbol</th>
-              <th>Side</th>
-              <th>Lots</th>
-              <th>Batch Leg</th>
-              <th>Open → Now</th>
-              <th>SL</th>
-              <th>TP</th>
-              <th style="text-align:right;">Floating PnL</th>
-              <th>Comment</th>
-              <th>Opened (UTC)</th>
-            </tr>
-          </thead>
-          <tbody id="openTbody"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-hd">
-          <h2>PowerShell Companion Launchers</h2>
-          <span class="muted" style="font-size:11px;">Run alongside http://127.0.0.1:8765/</span>
-        </div>
-        <div class="card-bd" id="psBox"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-hd">
-          <h2>Live Bot Console &amp; Recent Audit Events</h2>
-          <span class="mono dim" style="font-size:11px;" id="lastPollTxt"></span>
-        </div>
-        <div class="card-bd">
-          <div class="console" id="consoleBox">No console lines yet. Start the bot here or in PowerShell to stream live events.</div>
+  <!-- =====================================================================
+       MAIN CONTENT SHELL
+       ===================================================================== -->
+  <div class="main">
+    <header class="topbar">
+      <div class="tb-left">
+        <button class="tb-menu-btn" onclick="toggleSidebar()" aria-label="Toggle Menu">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+        <div class="tb-title-wrap">
+          <h1 class="tb-title" id="pageTitle">Desk Overview</h1>
+          <div class="tb-sub" id="pageSub">Real-time performance, session guidance &amp; execution telemetry</div>
         </div>
       </div>
-    </div>
-  </section>
+
+      <div class="tb-right">
+        <span class="pill" id="sessPill"><span class="dot"></span><span id="sessPillTxt">Session: Checking…</span></span>
+        <button class="btn ghost sm" onclick="runPreflight()">Preflight</button>
+        <button class="btn ghost sm" onclick="syncNow()">Sync</button>
+        <button class="btn sm" id="btnStartPaper" onclick="startBot(false)">Start Paper</button>
+        <button class="btn green sm" id="btnStartLive" onclick="startBot(true)">Start Armed</button>
+        <button class="btn amber sm hidden" id="btnStopBot" onclick="stopBot()">Stop Bot</button>
+        <button class="btn ghost icon-only" id="btnTopTheme" onclick="toggleTheme()" title="Switch Light / Dark Theme" aria-label="Switch Theme"></button>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- Critical System Banners -->
+      <div id="killBanner" class="banner err hidden">
+        <div><strong>EMERGENCY KILL SWITCH ACTIVE</strong> — Running scanners will immediately flatten all bot-owned positions and refuse new entries until cleared.</div>
+        <button class="btn sm danger-solid" onclick="toggleKill(false)">Clear Kill Switch</button>
+      </div>
+
+      <div id="mt5Banner" class="banner warn hidden">
+        <div id="mt5BannerMsg">Waiting for MetaTrader 5 terminal… Open MT5 (logged into your Exness DEMO or REAL account) and this desk connects automatically.</div>
+        <button class="btn sm" onclick="syncNow()">Retry Connect</button>
+      </div>
+
+      <!-- Persistent Live Session Advisory (Simple, Clear, No Stats) -->
+      <div id="sessionAdvisory" class="advisory sev-good">
+        <div class="advisory-head">
+          <div class="advisory-title-group">
+            <div class="advisory-icon" id="advIcon"></div>
+            <div class="advisory-title" id="advTitle">Checking current market session…</div>
+          </div>
+          <div class="advisory-clock" id="advClock"></div>
+        </div>
+        <div class="advisory-msg" id="advMsg">Live session warnings appear here automatically during rollover, post-London NY afternoon, quiet gaps, and Asia FX hours.</div>
+        <div class="advisory-avoid" id="advAvoidList"></div>
+      </div>
+
+      <!-- =================================================================
+           VIEW 1: EXECUTIVE DASHBOARD OVERVIEW
+           ================================================================= -->
+      <section id="view-overview">
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-top"><span class="kpi-lbl">Account Equity</span></div>
+            <div class="kpi-val" id="kpiEquity">—</div>
+            <div class="kpi-sub" id="kpiFloat">Balance: —</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-top"><span class="kpi-lbl">Realized Net PnL</span></div>
+            <div class="kpi-val" id="kpiNet">$0.00</div>
+            <div class="kpi-sub" id="kpiToday">Today: $0.00 (0)</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-top"><span class="kpi-lbl">Win Rate</span></div>
+            <div class="kpi-val" id="kpiWRVal">0.0%</div>
+            <div class="kpi-sub" id="kpiWRMeta">0W / 0L · Avg $0.00</div>
+            <div class="micro-bar"><div class="micro-bar-pos" id="wrBarPos" style="width:0%"></div><div class="micro-bar-neg" id="wrBarNeg" style="width:0%"></div></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-top"><span class="kpi-lbl">Profit Factor</span></div>
+            <div class="kpi-val" id="kpiPF">0.00</div>
+            <div class="kpi-sub" id="kpiR">Total R: —</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-top"><span class="kpi-lbl">Max Drawdown</span></div>
+            <div class="kpi-val neg" id="kpiDD">$0.00</div>
+            <div class="kpi-sub" id="kpiCounts">0 tickets · 0 batches</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-top"><span class="kpi-lbl">Active Desk</span></div>
+            <div class="kpi-val" id="kpiChecklist">0 sym</div>
+            <div class="kpi-sub" id="kpiBatchSummary">0 max concurrent legs</div>
+          </div>
+        </div>
+
+        <!-- Primary Charts Grid -->
+        <div class="grid-charts">
+          <div class="card">
+            <div class="card-hd">
+              <div class="card-hd-left">
+                <h2>Realized Equity Performance</h2>
+                <span class="sub-tag mono" id="eqSubTxt">0 closed tickets</span>
+              </div>
+              <div class="seg">
+                <button id="eqModeCum" class="active" onclick="setEqChartMode('cum')">Cumulative</button>
+                <button id="eqModeBar" onclick="setEqChartMode('bars')">Per-Trade</button>
+              </div>
+            </div>
+            <div class="card-bd">
+              <div class="chart-box" id="eqBox"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd">
+              <div class="card-hd-left">
+                <h2>Daily PnL &amp; Side Attribution</h2>
+                <span class="sub-tag" id="dailySubTxt">Last 14 active days</span>
+              </div>
+            </div>
+            <div class="card-bd">
+              <div class="chart-box-sm" id="dailyBox"></div>
+              <div class="dist-list" id="distList"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Secondary Operational Dashboard Grid -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-hd">
+              <div class="card-hd-left">
+                <h2>Active Instruments Watchlist</h2>
+                <span class="sub-tag">Live bid/ask, bias &amp; session status</span>
+              </div>
+              <button class="btn ghost sm" onclick="switchView('symbols')">Configure Instruments →</button>
+            </div>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead>
+                  <tr>
+                    <th>Instrument</th>
+                    <th>Bid / Ask</th>
+                    <th>Bias</th>
+                    <th>Sessions</th>
+                    <th>Sizing</th>
+                  </tr>
+                </thead>
+                <tbody id="ovWatchTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd">
+              <div class="card-hd-left">
+                <h2>Performance by Instrument</h2>
+                <span class="sub-tag">Closed realized attribution</span>
+              </div>
+              <div class="actions">
+                <a class="btn ghost sm" href="/api/export/tickets.csv">CSV</a>
+                <button class="btn ghost sm" onclick="switchView('journal')">Full Ledger →</button>
+              </div>
+            </div>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead>
+                  <tr>
+                    <th>Symbol</th>
+                    <th>Trades</th>
+                    <th>Win Rate</th>
+                    <th>PF</th>
+                    <th style="text-align:right;">Net PnL</th>
+                  </tr>
+                </thead>
+                <tbody id="ovBySymTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           VIEW 2: INSTRUMENTS, SESSIONS & BATCH SIZING
+           ================================================================= -->
+      <section id="view-symbols" class="hidden">
+        <div class="card">
+          <div class="card-hd">
+            <div class="card-hd-left">
+              <h2>Supported Gold &amp; FX Instruments</h2>
+              <span id="dirtyBadge" class="dirty-pill hidden">Unsaved Changes</span>
+            </div>
+            <div class="actions">
+              <button class="btn ghost sm" onclick="applyPreset('core')">Core (XAU + EUR)</button>
+              <button class="btn ghost sm" onclick="applyPreset('core_aud')">Core + AUD</button>
+              <button class="btn ghost sm" onclick="resetConfig()">Reset Defaults</button>
+              <button class="btn primary sm" id="btnSaveCfg" onclick="saveConfig()">Save &amp; Apply to Bot</button>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <span style="font-weight:700;font-size:11.5px;color:var(--accent-text);text-transform:uppercase;letter-spacing:0.04em;">Batch Apply (Checked):</span>
+            <label class="field">
+              Entries / Signal:
+              <input type="number" id="quickBatch" min="1" max="20" step="1" value="5" style="width:60px;" />
+            </label>
+            <button class="btn sm" onclick="applyQuickBatch()">Apply Count</button>
+            <label class="field">
+              Lots / Entry:
+              <input type="number" id="quickLots" min="0.01" max="50" step="0.01" value="0.02" style="width:72px;" />
+            </label>
+            <button class="btn sm" onclick="applyQuickLots()">Apply Lots</button>
+
+            <span style="flex:1;"></span>
+
+            <label class="field" title="Hard cap across all open bot positions on this magic number.">
+              Max Total Positions:
+              <input type="number" id="inpMaxPos" min="1" max="100" step="1" value="30" style="width:64px;" onchange="markDirty()" />
+            </label>
+            <label class="field" title="Optional daily realized loss stop in USD (0 = disabled).">
+              Daily Loss Cap ($):
+              <input type="number" id="inpDailyLoss" min="0" max="100000" step="10" value="0" style="width:78px;" onchange="markDirty()" />
+            </label>
+          </div>
+
+          <div id="capWarn" class="banner warn hidden" style="margin:12px 16px 0;"></div>
+
+          <div class="tbl-wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th style="width:46px;text-align:center;">Trade</th>
+                  <th>Instrument</th>
+                  <th>Broker Feed</th>
+                  <th>Live Bid / Ask (Spread)</th>
+                  <th>H1 / H4 Bias</th>
+                  <th>Lots / Entry</th>
+                  <th>Batch Entries</th>
+                  <th>Total Lots</th>
+                  <th>Sessions Included</th>
+                  <th>LB</th>
+                  <th>TP (R)</th>
+                  <th>BE (R)</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody id="symTbody"></tbody>
+            </table>
+          </div>
+
+          <div class="card-bd" style="border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:var(--surface-2);">
+            <div class="muted" style="font-size:11.5px;">
+              Changes save atomically to <code class="mono" id="ovPathTxt">config.journal.overrides.json</code> and hot-reload into any running bot within 1.5s without disturbing open trades.
+            </div>
+            <div class="mono dim" style="font-size:11px;" id="ovUpdatedTxt"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           VIEW 3: REAL-TIME CLOSED TRADE JOURNAL
+           ================================================================= -->
+      <section id="view-journal" class="hidden">
+        <div class="card">
+          <div class="card-hd">
+            <div class="seg">
+              <button id="btnViewSetups" class="active" onclick="setLedgerView('setups')">Completed Batches</button>
+              <button id="btnViewTickets" onclick="setLedgerView('tickets')">Individual Tickets</button>
+            </div>
+            <div class="actions">
+              <select id="fltSym" onchange="renderLedgerTables()" style="background:var(--input-bg);border:1px solid var(--border-strong);border-radius:6px;padding:5px 8px;">
+                <option value="">All Symbols</option>
+              </select>
+              <select id="fltSide" onchange="renderLedgerTables()" style="background:var(--input-bg);border:1px solid var(--border-strong);border-radius:6px;padding:5px 8px;">
+                <option value="">All Sides</option>
+                <option value="BUY">BUY</option>
+                <option value="SELL">SELL</option>
+              </select>
+              <select id="fltOutcome" onchange="renderLedgerTables()" style="background:var(--input-bg);border:1px solid var(--border-strong);border-radius:6px;padding:5px 8px;">
+                <option value="">All Outcomes</option>
+                <option value="WIN">Winners</option>
+                <option value="LOSS">Losers</option>
+              </select>
+              <label class="field" style="cursor:pointer;" title="Include manual or other-EA closed trades on this MT5 account.">
+                <input type="checkbox" id="chkAllMagic" onchange="toggleAllMagic()" /> All Magics
+              </label>
+              <a class="btn ghost sm" href="/api/export/tickets.csv">Export Tickets</a>
+              <a class="btn ghost sm" href="/api/export/setups.csv">Export Setups</a>
+            </div>
+          </div>
+
+          <div id="setupsWrap" class="tbl-wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>Closed (UTC)</th>
+                  <th>Batch ID</th>
+                  <th>Symbol</th>
+                  <th>Side</th>
+                  <th>Legs</th>
+                  <th>Total Lots</th>
+                  <th>Avg Entry → Exit</th>
+                  <th>Net PnL</th>
+                  <th>R</th>
+                  <th>Outcome</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="setupsTbody"></tbody>
+            </table>
+          </div>
+
+          <div id="ticketsWrap" class="tbl-wrap hidden">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>Closed (UTC)</th>
+                  <th>Ticket</th>
+                  <th>Batch</th>
+                  <th>Symbol</th>
+                  <th>Side</th>
+                  <th>Lots</th>
+                  <th>Entry → Exit</th>
+                  <th>Gross</th>
+                  <th>Costs</th>
+                  <th>Net PnL</th>
+                  <th>R</th>
+                  <th>Exit Reason</th>
+                  <th>Journal Note</th>
+                </tr>
+              </thead>
+              <tbody id="ticketsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           VIEW 4: LIVE POSITIONS & OPERATIONS
+           ================================================================= -->
+      <section id="view-live" class="hidden">
+        <div class="card">
+          <div class="card-hd">
+            <div class="card-hd-left">
+              <h2>Live Open MT5 Positions</h2>
+              <span class="sub-tag mono" id="openSummaryTxt">0 open</span>
+            </div>
+          </div>
+          <div class="tbl-wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>Ticket</th>
+                  <th>Owner</th>
+                  <th>Symbol</th>
+                  <th>Side</th>
+                  <th>Lots</th>
+                  <th>Leg</th>
+                  <th>Open → Current</th>
+                  <th>SL</th>
+                  <th>TP</th>
+                  <th style="text-align:right;">Floating PnL</th>
+                  <th>Comment</th>
+                  <th>Opened (UTC)</th>
+                </tr>
+              </thead>
+              <tbody id="openTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid-equal">
+          <div class="card">
+            <div class="card-hd">
+              <div class="card-hd-left">
+                <h2>PowerShell Companion Launchers</h2>
+                <span class="sub-tag">Localhost 127.0.0.1:8765</span>
+              </div>
+            </div>
+            <div class="card-bd" id="psBox"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd">
+              <div class="card-hd-left">
+                <h2>Bot Console &amp; Audit Stream</h2>
+              </div>
+              <span class="mono dim" style="font-size:11px;" id="lastPollTxt"></span>
+            </div>
+            <div class="card-bd">
+              <div class="console" id="consoleBox">No console lines yet. Start the bot here or in PowerShell to stream live events.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
 </div>
 
 <!-- Preflight Modal -->
 <div id="preflightModal" class="modal-bg hidden" onclick="if(event.target===this)closePreflight()">
   <div class="modal">
     <div class="card-hd">
-      <h2>MT5 Read-Only Preflight Inspection</h2>
-      <button class="btn sm" onclick="closePreflight()">Close</button>
+      <div class="card-hd-left"><h2>MT5 Read-Only Preflight Inspection</h2></div>
+      <button class="btn sm ghost" onclick="closePreflight()">Close</button>
     </div>
     <div class="modal-bd" id="preflightBody">Running preflight…</div>
   </div>
@@ -639,10 +1125,90 @@
 <script>
 let SNAP = null;
 let FORM_DIRTY = false;
-let ACTIVE_TAB = 'symbols';
+let ACTIVE_VIEW = 'overview';
 let LEDGER_VIEW = 'setups';
-let DRAFT_ROWS = {}; // symbol_key -> editable values
+let EQ_CHART_MODE = 'cum';
+let DRAFT_ROWS = {};
 
+const VIEW_META = {
+  overview: ['Desk Overview', 'Real-time performance, session guidance & execution telemetry'],
+  symbols: ['Instruments & Sessions', 'Configure supported Gold & FX pairs, per-symbol sessions & batch sizing'],
+  journal: ['Trade Journal', 'Audited MT5 closed batches, individual tickets & trade notes'],
+  live: ['Live Positions & Ops', 'Open MT5 exposure, PowerShell launchers & live bot console'],
+};
+
+/* =========================================================================
+   THEME MANAGEMENT (Dark / Light Switcher with localStorage persistence)
+   ========================================================================= */
+function getTheme() {
+  return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+}
+function updateThemeControls() {
+  const t = getTheme();
+  document.getElementById('themeBtnDark').classList.toggle('active', t === 'dark');
+  document.getElementById('themeBtnLight').classList.toggle('active', t === 'light');
+  const topBtn = document.getElementById('btnTopTheme');
+  if (topBtn) {
+    topBtn.innerHTML = t === 'dark'
+      ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`
+      : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`;
+  }
+}
+function setTheme(theme) {
+  const next = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem('fc_desk_theme', next); } catch (e) {}
+  updateThemeControls();
+  if (SNAP) {
+    renderEquitySVG(SNAP.ledger.equity_curve || []);
+    renderDailyAndDistribution(SNAP.ledger);
+  }
+}
+function toggleTheme() {
+  setTheme(getTheme() === 'dark' ? 'light' : 'dark');
+}
+
+/* =========================================================================
+   NAVIGATION & SIDEBAR
+   ========================================================================= */
+function toggleSidebar(forceState) {
+  const sb = document.getElementById('sidebar');
+  const bd = document.getElementById('sbBackdrop');
+  const next = forceState !== undefined ? forceState : !sb.classList.contains('open');
+  sb.classList.toggle('open', next);
+  bd.classList.toggle('open', next);
+}
+
+function switchView(name) {
+  ACTIVE_VIEW = name;
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  ['overview', 'symbols', 'journal', 'live'].forEach(v => {
+    document.getElementById('view-' + v).classList.toggle('hidden', v !== name);
+  });
+  const meta = VIEW_META[name] || VIEW_META.overview;
+  document.getElementById('pageTitle').textContent = meta[0];
+  document.getElementById('pageSub').textContent = meta[1];
+  toggleSidebar(false);
+}
+
+function setLedgerView(view) {
+  LEDGER_VIEW = view;
+  document.getElementById('setupsWrap').classList.toggle('hidden', view !== 'setups');
+  document.getElementById('ticketsWrap').classList.toggle('hidden', view !== 'tickets');
+  document.getElementById('btnViewSetups').classList.toggle('active', view === 'setups');
+  document.getElementById('btnViewTickets').classList.toggle('active', view === 'tickets');
+}
+
+function setEqChartMode(mode) {
+  EQ_CHART_MODE = mode;
+  document.getElementById('eqModeCum').classList.toggle('active', mode === 'cum');
+  document.getElementById('eqModeBar').classList.toggle('active', mode === 'bars');
+  if (SNAP) renderEquitySVG(SNAP.ledger.equity_curve || []);
+}
+
+/* =========================================================================
+   FORMATTERS
+   ========================================================================= */
 function fmtMoney(v) {
   if (v === null || v === undefined || Number.isNaN(Number(v))) return '—';
   const n = Number(v);
@@ -657,6 +1223,13 @@ function clsMoney(v) { return Number(v) > 0.005 ? 'pos' : (Number(v) < -0.005 ? 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+function fmtLocalHM(epochS) {
+  if (!epochS) return '—';
+  return new Date(Number(epochS) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
 
 function showToast(msg, isErr = false) {
   const el = document.getElementById('toast');
@@ -666,22 +1239,52 @@ function showToast(msg, isErr = false) {
   showToast._t = setTimeout(() => { el.className = ''; }, 3400);
 }
 
-function switchTab(name) {
-  ACTIVE_TAB = name;
-  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-  ['symbols', 'journal', 'live'].forEach(t => {
-    document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
-  });
+/* =========================================================================
+   LIVE SESSION ADVISORY (CLEAR, PLAIN ENGLISH, NO STATS)
+   ========================================================================= */
+function advisoryIconSvg(sev) {
+  if (sev === 'block') {
+    return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>`;
+  }
+  if (sev === 'avoid' || sev === 'caution') {
+    return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`;
+  }
+  return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`;
 }
 
-function setLedgerView(view) {
-  LEDGER_VIEW = view;
-  document.getElementById('setupsWrap').classList.toggle('hidden', view !== 'setups');
-  document.getElementById('ticketsWrap').classList.toggle('hidden', view !== 'tickets');
-  document.getElementById('btnViewSetups').className = view === 'setups' ? 'btn sm primary' : 'btn sm ghost';
-  document.getElementById('btnViewTickets').className = view === 'tickets' ? 'btn sm primary' : 'btn sm ghost';
+function renderSessionAdvisory(snap) {
+  const adv = snap.session_advisory || {};
+  const sev = adv.severity || 'good';
+  const sp = document.getElementById('sessPill');
+  sp.className = sev === 'block' ? 'pill err' : ((sev === 'avoid' || sev === 'caution') ? 'pill warn' : 'pill ok');
+  const label = adv.active_label || (snap.session_now && snap.session_now.active_session) || 'OFF';
+  const pillStatus = adv.is_do_not_trade ? 'Do Not Trade' : (sev === 'caution' ? 'Gold OK · Avoid FX' : 'Open');
+  document.getElementById('sessPillTxt').textContent = `${label} · ${pillStatus}`;
+
+  const box = document.getElementById('sessionAdvisory');
+  box.className = `advisory sev-${sev}`;
+  document.getElementById('advIcon').innerHTML = advisoryIconSvg(sev);
+  document.getElementById('advTitle').textContent = adv.headline || 'Session Status';
+  document.getElementById('advMsg').textContent = adv.message || '';
+
+  const now = new Date();
+  const localStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  const utcStr = now.toISOString().slice(11, 16);
+  const tzName = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
+  document.getElementById('advClock').textContent = `${localStr} ${tzName} · ${utcStr} UTC`;
+
+  const avoidEl = document.getElementById('advAvoidList');
+  const wins = adv.avoid_windows || [];
+  const chips = wins.map(w =>
+    `<span class="avoid-chip"><strong>${esc(w.label)}:</strong> <span class="mono">${fmtLocalHM(w.start_epoch_s)}–${fmtLocalHM(w.end_epoch_s)}</span></span>`
+  );
+  chips.push(`<span class="avoid-chip"><strong>Quiet Gaps:</strong> Pre-London &amp; Late US</span>`);
+  avoidEl.innerHTML = `<span class="avoid-label">When Not to Trade (Local):</span> ${chips.join(' ')}`;
 }
 
+/* =========================================================================
+   FORM STATE & INSTRUMENTS TABLE
+   ========================================================================= */
 function markDirty(dirty = true) {
   FORM_DIRTY = dirty;
   document.getElementById('dirtyBadge').classList.toggle('hidden', !dirty);
@@ -713,26 +1316,25 @@ function updateCapacityWarning() {
   const keys = Object.keys(DRAFT_ROWS);
   let checkedCount = 0;
   let totalBatch = 0;
-  let maxSingle = 0;
   for (const k of keys) {
     const d = DRAFT_ROWS[k];
     if (d.enabled) {
       checkedCount++;
       totalBatch += Number(d.batch_count || 1);
-      maxSingle = Math.max(maxSingle, Number(d.batch_count || 1));
     }
   }
   document.getElementById('kpiChecklist').textContent = `${checkedCount} sym`;
   document.getElementById('kpiBatchSummary').textContent = `${totalBatch} max concurrent legs`;
+  document.getElementById('sbActiveSummary').textContent = `${checkedCount} sym · ${totalBatch} legs`;
   document.getElementById('cntSymbols').textContent = String(checkedCount);
 
   const maxPos = Number(document.getElementById('inpMaxPos').value || 30);
   const warn = document.getElementById('capWarn');
   if (checkedCount === 0) {
-    warn.textContent = 'Select at least 1 symbol before saving.';
+    warn.textContent = 'Select at least 1 instrument before saving.';
     warn.classList.remove('hidden');
   } else if (maxPos < totalBatch) {
-    warn.innerHTML = `<span><strong>Heads up:</strong> Checked symbols sum to <strong>${totalBatch}</strong> batch legs if all fire simultaneously, while <em>Max Total Positions</em> is <strong>${maxPos}</strong>. Increase Max Total Positions to at least ${totalBatch} so batches are never clamped.</span><button class="btn sm" onclick="document.getElementById('inpMaxPos').value=${Math.min(100, totalBatch)};markDirty();">Set Max = ${Math.min(100, totalBatch)}</button>`;
+    warn.innerHTML = `<span><strong>Position Cap Notice:</strong> Checked instruments sum to <strong>${totalBatch}</strong> batch legs if all trigger simultaneously, while Max Total Positions is <strong>${maxPos}</strong>.</span><button class="btn sm" onclick="document.getElementById('inpMaxPos').value=${Math.min(100, totalBatch)};markDirty();">Set Cap = ${Math.min(100, totalBatch)}</button>`;
     warn.classList.remove('hidden');
   } else {
     warn.classList.add('hidden');
@@ -745,44 +1347,9 @@ function onRowEdit(sk, field, val) {
   markDirty(true);
   const d = DRAFT_ROWS[sk];
   const totEl = document.getElementById('tot_' + sk);
-  if (totEl) {
-    totEl.textContent = (Number(d.lots || 0) * Number(d.batch_count || 1)).toFixed(2) + ' lots';
-  }
+  if (totEl) totEl.textContent = (Number(d.lots || 0) * Number(d.batch_count || 1)).toFixed(2) + ' lots';
   const tr = document.getElementById('row_' + sk);
   if (tr) tr.classList.toggle('row-checked', Boolean(d.enabled));
-}
-
-function applyQuickBatch() {
-  const n = Math.max(1, Math.min(20, Math.round(Number(document.getElementById('quickBatch').value || 1))));
-  document.getElementById('quickBatch').value = n;
-  let changed = 0;
-  for (const [sk, d] of Object.entries(DRAFT_ROWS)) {
-    if (d.enabled) { d.batch_count = n; changed++; }
-  }
-  if (SNAP) renderSymbolTable(SNAP);
-  markDirty(true);
-  showToast(`Applied ${n} batch entries/signal to ${changed} checked symbol(s). Click Save & Apply.`);
-}
-
-function applyQuickLots() {
-  const lots = Math.max(0.01, Number(document.getElementById('quickLots').value || 0.01));
-  let changed = 0;
-  for (const [sk, d] of Object.entries(DRAFT_ROWS)) {
-    if (d.enabled) { d.lots = lots; changed++; }
-  }
-  if (SNAP) renderSymbolTable(SNAP);
-  markDirty(true);
-  showToast(`Applied ${lots} lots/entry to ${changed} checked symbol(s). Click Save & Apply.`);
-}
-
-function applyPreset(name) {
-  const targets = name === 'core' ? new Set(['XAUUSD', 'EURUSD']) : new Set(['XAUUSD', 'EURUSD', 'AUDUSD']);
-  for (const [sk, d] of Object.entries(DRAFT_ROWS)) {
-    d.enabled = targets.has(sk);
-  }
-  if (SNAP) renderSymbolTable(SNAP);
-  markDirty(true);
-  showToast('Preset selected — click "Save & Apply to Bot" to persist.');
 }
 
 function onSessionPresetChange(sk, presetKey) {
@@ -797,10 +1364,43 @@ function onSessionPresetChange(sk, presetKey) {
   markDirty(true);
 }
 
+function applyQuickBatch() {
+  const n = Math.max(1, Math.min(20, Math.round(Number(document.getElementById('quickBatch').value || 1))));
+  document.getElementById('quickBatch').value = n;
+  let changed = 0;
+  for (const d of Object.values(DRAFT_ROWS)) {
+    if (d.enabled) { d.batch_count = n; changed++; }
+  }
+  if (SNAP) renderSymbolTable(SNAP);
+  markDirty(true);
+  showToast(`Applied ${n} entries/signal to ${changed} checked instrument(s). Click Save & Apply.`);
+}
+
+function applyQuickLots() {
+  const lots = Math.max(0.01, Number(document.getElementById('quickLots').value || 0.01));
+  let changed = 0;
+  for (const d of Object.values(DRAFT_ROWS)) {
+    if (d.enabled) { d.lots = lots; changed++; }
+  }
+  if (SNAP) renderSymbolTable(SNAP);
+  markDirty(true);
+  showToast(`Applied ${lots} lots/entry to ${changed} checked instrument(s). Click Save & Apply.`);
+}
+
+function applyPreset(name) {
+  const targets = name === 'core' ? new Set(['XAUUSD', 'EURUSD']) : new Set(['XAUUSD', 'EURUSD', 'AUDUSD']);
+  for (const [sk, d] of Object.entries(DRAFT_ROWS)) {
+    d.enabled = targets.has(sk);
+  }
+  if (SNAP) renderSymbolTable(SNAP);
+  markDirty(true);
+  showToast('Preset applied — click "Save & Apply to Bot" to persist.');
+}
+
 function renderSymbolTable(snap) {
   const tb = document.getElementById('symTbody');
   const presets = snap.session_presets || [];
-  const rowsHtml = snap.symbols.map(r => {
+  tb.innerHTML = snap.symbols.map(r => {
     const sk = r.symbol_key;
     const d = DRAFT_ROWS[sk] || r;
     const q = r.quote;
@@ -808,38 +1408,36 @@ function renderSymbolTable(snap) {
       ? `<span class="mono">${q.bid.toFixed(q.digits)} / ${q.ask.toFixed(q.digits)}</span> <span class="dim mono">(${q.spread.toFixed(q.digits)})</span>`
       : `<span class="dim">—</span>`;
     const matchDot = r.broker_matched
-      ? `<span style="color:var(--green);" title="Matched in MT5 Market Watch">●</span>`
-      : `<span style="color:var(--dim);" title="Not yet matched in MT5">○</span>`;
+      ? `<span style="color:var(--pos);" title="Matched in MT5 Market Watch">●</span>`
+      : `<span style="color:var(--text-dim);" title="Not yet matched in MT5">○</span>`;
     const totalLots = (Number(d.lots || 0) * Number(d.batch_count || 1)).toFixed(2);
-    const trClass = (d.enabled ? 'row-checked ' : '') + (r.validation_tier === 'RETIRED' ? 'row-retired' : '');
     const selectedPreset = d.session_preset || r.session_preset || 'LONDON_OVERLAP';
     const defPreset = r.default_session_preset || '';
     const hasSelected = presets.some(p => p.key === selectedPreset);
     let optsHtml = presets.map(p => {
-      const isDef = p.key === defPreset;
-      const lbl = isDef ? `${p.label} (Default)` : p.label;
+      const lbl = p.key === defPreset ? `${p.label} (Default)` : p.label;
       return `<option value="${esc(p.key)}" ${selectedPreset === p.key ? 'selected' : ''}>${esc(lbl)}</option>`;
     }).join('');
     if (!hasSelected) {
       optsHtml = `<option value="${esc(selectedPreset)}" selected>${esc(r.session_label || 'Custom')}</option>` + optsHtml;
     }
     const sessTagHtml = r.session_allowed_now
-      ? `<span class="sess-tag open" title="Session window currently open">OPEN</span>`
-      : `<span class="sess-tag paused" title="Outside this symbol's allowed sessions right now">PAUSED</span>`;
+      ? `<span class="sess-tag open">Open</span>`
+      : `<span class="sess-tag paused">Paused</span>`;
 
-    return `<tr id="row_${esc(sk)}" class="${trClass}">
+    return `<tr id="row_${esc(sk)}" class="${d.enabled ? 'row-checked' : ''}">
       <td style="text-align:center;">
         <input type="checkbox" ${d.enabled ? 'checked' : ''} onchange="onRowEdit('${esc(sk)}','enabled',this.checked)" />
       </td>
       <td>
         <strong>${esc(sk)}</strong>
-        <span class="badge b-${esc(r.validation_tier)}" style="margin-left:5px;">${esc(r.validation_tier)}</span>
+        <span class="badge b-${esc(r.validation_tier)}" style="margin-left:6px;">${esc(r.validation_tier)}</span>
       </td>
       <td class="mono">${matchDot} ${esc(r.broker_symbol)}</td>
       <td id="q_${esc(sk)}">${qHtml}</td>
       <td id="b_${esc(sk)}">
-        <span class="badge b-${esc(r.h1_bias)}">H1:${esc(r.h1_bias)}</span>
-        <span class="badge b-${esc(r.h4_bias)}">H4:${esc(r.h4_bias)}</span>
+        <span class="badge b-${esc(r.h1_bias)}">H1 ${esc(r.h1_bias)}</span>
+        <span class="badge b-${esc(r.h4_bias)}">H4 ${esc(r.h4_bias)}</span>
       </td>
       <td>
         <input type="number" step="0.01" min="0.01" max="100" value="${Number(d.lots)}"
@@ -849,10 +1447,10 @@ function renderSymbolTable(snap) {
         <input type="number" class="narrow" step="1" min="1" max="20" value="${Number(d.batch_count)}"
           onchange="onRowEdit('${esc(sk)}','batch_count',Math.max(1,Math.min(20,parseInt(this.value,10)||1)))" />
       </td>
-      <td class="mono" style="color:var(--accent);font-weight:700;" id="tot_${esc(sk)}">${totalLots} lots</td>
+      <td class="mono" style="color:var(--accent-text);font-weight:700;" id="tot_${esc(sk)}">${totalLots} lots</td>
       <td>
         <div class="sess-cell">
-          <select onchange="onSessionPresetChange('${esc(sk)}', this.value)" title="Choose which trading sessions to include for ${esc(sk)}">
+          <select onchange="onSessionPresetChange('${esc(sk)}', this.value)" title="Select sessions included for ${esc(sk)}">
             ${optsHtml}
           </select>
           <span id="stag_${esc(sk)}">${sessTagHtml}</span>
@@ -873,7 +1471,6 @@ function renderSymbolTable(snap) {
       <td class="muted" style="font-size:11.5px;white-space:normal;min-width:210px;">${esc(r.notes)}</td>
     </tr>`;
   }).join('');
-  tb.innerHTML = rowsHtml;
   updateCapacityWarning();
 }
 
@@ -886,54 +1483,232 @@ function updateLiveQuotesOnly(snap) {
     }
     const bEl = document.getElementById('b_' + r.symbol_key);
     if (bEl) {
-      bEl.innerHTML = `<span class="badge b-${esc(r.h1_bias)}">H1:${esc(r.h1_bias)}</span> <span class="badge b-${esc(r.h4_bias)}">H4:${esc(r.h4_bias)}</span>`;
+      bEl.innerHTML = `<span class="badge b-${esc(r.h1_bias)}">H1 ${esc(r.h1_bias)}</span> <span class="badge b-${esc(r.h4_bias)}">H4 ${esc(r.h4_bias)}</span>`;
     }
     const stEl = document.getElementById('stag_' + r.symbol_key);
     if (stEl) {
       stEl.innerHTML = r.session_allowed_now
-        ? `<span class="sess-tag open" title="Session window currently open">OPEN</span>`
-        : `<span class="sess-tag paused" title="Outside this symbol's allowed sessions right now">PAUSED</span>`;
+        ? `<span class="sess-tag open">Open</span>`
+        : `<span class="sess-tag paused">Paused</span>`;
     }
   }
 }
 
+/* =========================================================================
+   EXECUTIVE DASHBOARD CHARTS & WIDGETS
+   ========================================================================= */
 function renderEquitySVG(points) {
   const box = document.getElementById('eqBox');
   document.getElementById('eqSubTxt').textContent = `${points.length} closed ticket${points.length === 1 ? '' : 's'}`;
   if (!points || points.length === 0) {
-    box.innerHTML = `<div style="height:100%;display:grid;place-items:center;color:var(--dim);border:1px dashed var(--border);border-radius:8px;">No closed trades recorded yet — as soon as a position closes in MT5, your equity curve draws here in real time.</div>`;
+    box.innerHTML = `<div class="chart-empty">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+      <div><strong>No closed trades recorded yet</strong><div class="dim" style="margin-top:2px;">Your cumulative equity curve renders live as soon as MT5 closes a position.</div></div>
+    </div>`;
     return;
   }
-  const W = 720, H = 210, padL = 56, padR = 16, padT = 16, padB = 26;
+
+  const cPos = cssVar('--pos') || '#10b981';
+  const cNeg = cssVar('--neg') || '#f43f5e';
+  const cGrid = cssVar('--grid-line') || '#232938';
+  const cDim = cssVar('--text-dim') || '#64748b';
+  const W = 740, H = 232, padL = 62, padR = 16, padT = 18, padB = 26;
+
+  if (EQ_CHART_MODE === 'bars') {
+    const vals = points.map(p => Number(p.pnl));
+    const maxAbs = Math.max(10, ...vals.map(v => Math.abs(v)));
+    const minV = -maxAbs * 1.12, maxV = maxAbs * 1.12;
+    const span = maxV - minV;
+    const yOf = v => padT + ((maxV - v) / span) * (H - padT - padB);
+    const y0 = yOf(0);
+    const plotW = W - padL - padR;
+    const barW = Math.max(3, Math.min(26, (plotW / vals.length) * 0.72));
+    const step = plotW / vals.length;
+
+    const bars = points.map((p, i) => {
+      const v = Number(p.pnl);
+      const x = padL + i * step + (step - barW) / 2;
+      const y = v >= 0 ? yOf(v) : y0;
+      const h = Math.max(2, Math.abs(yOf(v) - y0));
+      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${v >= 0 ? cPos : cNeg}" opacity="0.88"><title>#${p.idx} ${p.symbol} (${p.utc})&#10;PnL: ${fmtMoney(v)} | Cum: ${fmtMoney(p.cum_pnl)}</title></rect>`;
+    }).join('');
+
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="${cGrid}" stroke-width="1"/>
+      <line x1="${padL}" y1="${y0.toFixed(1)}" x2="${W - padR}" y2="${y0.toFixed(1)}" stroke="${cDim}" stroke-dasharray="4 4" stroke-width="1"/>
+      <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="${cGrid}" stroke-width="1"/>
+      ${bars}
+      <text x="${padL - 8}" y="${padT + 4}" text-anchor="end" fill="${cDim}" font-size="10" font-family="monospace">${fmtMoney(maxV)}</text>
+      <text x="${padL - 8}" y="${y0 + 3}" text-anchor="end" fill="${cDim}" font-size="10" font-family="monospace">$0</text>
+      <text x="${padL - 8}" y="${H - padB}" text-anchor="end" fill="${cDim}" font-size="10" font-family="monospace">${fmtMoney(minV)}</text>
+    </svg>`;
+    return;
+  }
+
   const vals = [0, ...points.map(p => Number(p.cum_pnl))];
   let minV = Math.min(...vals), maxV = Math.max(...vals);
   if (Math.abs(maxV - minV) < 1) { maxV += 10; minV -= 10; }
+  const padY = (maxV - minV) * 0.08;
+  maxV += padY; minV -= padY;
   const span = maxV - minV;
   const xOf = i => padL + (i / Math.max(1, vals.length - 1)) * (W - padL - padR);
   const yOf = v => padT + ((maxV - v) / span) * (H - padT - padB);
   const y0 = yOf(0);
   const lastVal = vals[vals.length - 1];
-  const stroke = lastVal >= 0 ? '#22c55e' : '#ef4444';
-  const fill = lastVal >= 0 ? 'rgba(34,197,94,0.16)' : 'rgba(239,68,68,0.16)';
+  const stroke = lastVal >= 0 ? cPos : cNeg;
+  const gradId = lastVal >= 0 ? 'eqGradPos' : 'eqGradNeg';
+
+  const gridYs = [0, 0.25, 0.5, 0.75, 1].map(f => {
+    const v = maxV - f * span;
+    const y = yOf(v);
+    return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${cGrid}" stroke-width="1"/>
+            <text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="${cDim}" font-size="10" font-family="monospace">${fmtMoney(v)}</text>`;
+  }).join('');
 
   const linePts = vals.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
-  const areaPts = `${xOf(0).toFixed(1)},${y0.toFixed(1)} ${linePts} ${xOf(vals.length - 1).toFixed(1)},${y0.toFixed(1)}`;
+  const areaPts = `${xOf(0).toFixed(1)},${(H - padB).toFixed(1)} ${linePts} ${xOf(vals.length - 1).toFixed(1)},${(H - padB).toFixed(1)}`;
   const dots = vals.slice(1).map((v, idx) => {
     const p = points[idx];
-    return `<circle cx="${xOf(idx + 1).toFixed(1)}" cy="${yOf(v).toFixed(1)}" r="3.2" fill="${p.pnl >= 0 ? '#22c55e' : '#ef4444'}"><title>#${p.idx} ${p.symbol} (${p.utc})&#10;Trade: ${fmtMoney(p.pnl)} | Cum: ${fmtMoney(p.cum_pnl)}</title></circle>`;
+    return `<circle cx="${xOf(idx + 1).toFixed(1)}" cy="${yOf(v).toFixed(1)}" r="3.2" fill="${p.pnl >= 0 ? cPos : cNeg}"><title>#${p.idx} ${p.symbol} (${p.utc})&#10;Trade: ${fmtMoney(p.pnl)} | Cum: ${fmtMoney(p.cum_pnl)}</title></circle>`;
   }).join('');
 
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-    <line x1="${padL}" y1="${y0.toFixed(1)}" x2="${W - padR}" y2="${y0.toFixed(1)}" stroke="#33486b" stroke-dasharray="4 4" stroke-width="1"/>
-    <polygon points="${areaPts}" fill="${fill}" />
-    <polyline points="${linePts}" fill="none" stroke="${stroke}" stroke-width="2.2" />
+    <defs>
+      <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${stroke}" stop-opacity="0.24"/>
+        <stop offset="100%" stop-color="${stroke}" stop-opacity="0.0"/>
+      </linearGradient>
+    </defs>
+    ${gridYs}
+    <line x1="${padL}" y1="${y0.toFixed(1)}" x2="${W - padR}" y2="${y0.toFixed(1)}" stroke="${cDim}" stroke-dasharray="4 4" stroke-width="1"/>
+    <polygon points="${areaPts}" fill="url(#${gradId})" />
+    <polyline points="${linePts}" fill="none" stroke="${stroke}" stroke-width="2.2" stroke-linejoin="round" />
     ${dots}
-    <text x="6" y="${(padT + 9).toFixed(1)}" fill="#8fa3bf" font-size="10.5" font-family="monospace">${fmtMoney(maxV)}</text>
-    <text x="6" y="${(H - padB).toFixed(1)}" fill="#8fa3bf" font-size="10.5" font-family="monospace">${fmtMoney(minV)}</text>
-    <text x="${W - padR}" y="${H - 6}" text-anchor="end" fill="#8fa3bf" font-size="10.5" font-family="monospace">Latest: ${fmtMoney(lastVal)}</text>
+    <text x="${W - padR}" y="${H - 6}" text-anchor="end" fill="${cDim}" font-size="10.5" font-family="monospace">Latest Equity: ${fmtMoney(lastVal)}</text>
   </svg>`;
 }
 
+function renderDailyAndDistribution(ledger) {
+  const tickets = ledger.tickets || [];
+  const dailyBox = document.getElementById('dailyBox');
+  const distList = document.getElementById('distList');
+  const cPos = cssVar('--pos') || '#10b981';
+  const cNeg = cssVar('--neg') || '#f43f5e';
+  const cDim = cssVar('--text-dim') || '#64748b';
+  const cGrid = cssVar('--grid-line') || '#232938';
+
+  // Aggregate daily realized PnL
+  const dayMap = {};
+  let buyCnt = 0, buyPnl = 0, sellCnt = 0, sellPnl = 0;
+  let winSum = 0, lossSum = 0;
+  for (const t of tickets) {
+    const day = String(t.close_time_utc || '').slice(0, 10) || 'Unknown';
+    const pnl = Number(t.net_pnl || 0);
+    dayMap[day] = (dayMap[day] || 0) + pnl;
+    if (t.side === 'BUY') { buyCnt++; buyPnl += pnl; }
+    else if (t.side === 'SELL') { sellCnt++; sellPnl += pnl; }
+    if (pnl > 0.005) winSum += pnl;
+    else if (pnl < -0.005) lossSum += Math.abs(pnl);
+  }
+  const days = Object.keys(dayMap).sort().slice(-14);
+  document.getElementById('dailySubTxt').textContent = days.length ? `${days.length} active day${days.length === 1 ? '' : 's'}` : 'No closed days yet';
+
+  if (!days.length) {
+    dailyBox.innerHTML = `<div class="chart-empty"><div>Daily realized PnL bars appear here once trades close.</div></div>`;
+  } else {
+    const W = 420, H = 148, padL = 10, padR = 10, padT = 14, padB = 22;
+    const vals = days.map(d => dayMap[d]);
+    const maxAbs = Math.max(10, ...vals.map(v => Math.abs(v)));
+    const y0 = padT + (H - padT - padB) / 2;
+    const halfH = (H - padT - padB) / 2 - 4;
+    const step = (W - padL - padR) / days.length;
+    const bw = Math.max(8, Math.min(26, step * 0.66));
+    const bars = days.map((d, i) => {
+      const v = dayMap[d];
+      const h = Math.max(3, (Math.abs(v) / maxAbs) * halfH);
+      const x = padL + i * step + (step - bw) / 2;
+      const y = v >= 0 ? y0 - h : y0;
+      const lbl = d.slice(5);
+      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2.5" fill="${v >= 0 ? cPos : cNeg}" opacity="0.9"><title>${d}: ${fmtMoney(v)}</title></rect>
+              ${days.length <= 8 || i % 2 === 0 ? `<text x="${(x + bw / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle" fill="${cDim}" font-size="9" font-family="monospace">${lbl}</text>` : ''}`;
+    }).join('');
+    dailyBox.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      <line x1="${padL}" y1="${y0.toFixed(1)}" x2="${W - padR}" y2="${y0.toFixed(1)}" stroke="${cGrid}" stroke-width="1"/>
+      ${bars}
+    </svg>`;
+  }
+
+  const totalSide = buyCnt + sellCnt;
+  const buyPct = totalSide ? (100 * buyCnt / totalSide) : 50;
+  const totalGross = winSum + lossSum;
+  const winGrossPct = totalGross ? (100 * winSum / totalGross) : 50;
+
+  distList.innerHTML = `
+    <div class="dist-row">
+      <div class="dist-head">
+        <span><strong>Long (${buyCnt})</strong> <span class="mono ${clsMoney(buyPnl)}">${fmtMoney(buyPnl)}</span></span>
+        <span><strong>Short (${sellCnt})</strong> <span class="mono ${clsMoney(sellPnl)}">${fmtMoney(sellPnl)}</span></span>
+      </div>
+      <div class="dist-track">
+        <div style="width:${buyPct.toFixed(1)}%;background:var(--pos);"></div>
+        <div style="width:${(100 - buyPct).toFixed(1)}%;background:var(--neg);"></div>
+      </div>
+    </div>
+    <div class="dist-row">
+      <div class="dist-head">
+        <span>Gross Profit <strong class="mono pos">${fmtBal(winSum)}</strong></span>
+        <span>Gross Loss <strong class="mono neg">-${fmtBal(lossSum)}</strong></span>
+      </div>
+      <div class="dist-track">
+        <div style="width:${winGrossPct.toFixed(1)}%;background:var(--pos);"></div>
+        <div style="width:${(100 - winGrossPct).toFixed(1)}%;background:var(--neg);"></div>
+      </div>
+    </div>
+  `;
+}
+
+function renderOverviewWidgets(snap) {
+  // Active watchlist
+  const activeSyms = snap.symbols.filter(r => r.enabled);
+  const wTb = document.getElementById('ovWatchTbody');
+  if (!activeSyms.length) {
+    wTb.innerHTML = `<tr><td colspan="5" class="dim" style="text-align:center;padding:20px;">No instruments checked.</td></tr>`;
+  } else {
+    wTb.innerHTML = activeSyms.map(r => {
+      const q = r.quote;
+      const qTxt = q ? `${q.bid.toFixed(q.digits)} / ${q.ask.toFixed(q.digits)}` : '—';
+      const st = r.session_allowed_now
+        ? `<span class="sess-tag open">Open</span>`
+        : `<span class="sess-tag paused">Paused</span>`;
+      return `<tr>
+        <td><strong>${esc(r.symbol_key)}</strong> <span class="dim mono" style="font-size:11px;">${esc(r.broker_symbol)}</span></td>
+        <td class="mono">${qTxt}</td>
+        <td><span class="badge b-${esc(r.h1_bias)}">H1 ${esc(r.h1_bias)}</span> <span class="badge b-${esc(r.h4_bias)}">H4 ${esc(r.h4_bias)}</span></td>
+        <td>${st} <span class="muted" style="font-size:11.5px;margin-left:4px;">${esc(r.session_label)}</span></td>
+        <td class="mono">${Number(r.lots)} × ${r.batch_count} = <strong>${Number(r.total_batch_lots).toFixed(2)}</strong></td>
+      </tr>`;
+    }).join('');
+  }
+
+  // Symbol performance attribution
+  const bySym = snap.ledger.by_symbol || [];
+  const sTb = document.getElementById('ovBySymTbody');
+  if (!bySym.length) {
+    sTb.innerHTML = `<tr><td colspan="5" class="dim" style="text-align:center;padding:20px;">No closed trades yet.</td></tr>`;
+  } else {
+    sTb.innerHTML = bySym.map(s => `<tr>
+      <td><strong>${esc(s.symbol_key)}</strong></td>
+      <td class="mono">${s.trades} <span class="dim">(${s.wins}W/${s.losses}L)</span></td>
+      <td class="mono">${s.win_rate.toFixed(1)}%</td>
+      <td class="mono">${s.pf.toFixed(2)}</td>
+      <td class="mono ${clsMoney(s.net_pnl)}" style="text-align:right;font-weight:700;">${fmtMoney(s.net_pnl)}</td>
+    </tr>`).join('');
+  }
+}
+
+/* =========================================================================
+   TRADE JOURNAL TABLES
+   ========================================================================= */
 function renderLedgerTables() {
   if (!SNAP) return;
   const led = SNAP.ledger;
@@ -941,7 +1716,6 @@ function renderLedgerTables() {
   const fSide = document.getElementById('fltSide').value;
   const fOut = document.getElementById('fltOutcome').value;
 
-  // Symbol dropdown options (preserve selection)
   const symSel = document.getElementById('fltSym');
   const syms = [...new Set([...led.tickets.map(t => t.symbol_key || t.symbol), ...led.setups.map(s => s.symbol_key || s.symbol)])].sort();
   if (symSel.options.length - 1 !== syms.length) {
@@ -949,21 +1723,6 @@ function renderLedgerTables() {
     symSel.value = fSym;
   }
 
-  // Symbol breakdown
-  const bySymTb = document.getElementById('bySymTbody');
-  if (!led.by_symbol.length) {
-    bySymTb.innerHTML = `<tr><td colspan="5" class="dim" style="text-align:center;padding:18px;">No closed symbols yet.</td></tr>`;
-  } else {
-    bySymTb.innerHTML = led.by_symbol.map(s => `<tr>
-      <td><strong>${esc(s.symbol_key)}</strong></td>
-      <td class="mono">${s.trades} (${s.wins}W/${s.losses}L)</td>
-      <td class="mono">${s.win_rate.toFixed(1)}%</td>
-      <td class="mono">${s.pf.toFixed(2)}</td>
-      <td class="mono ${clsMoney(s.net_pnl)}" style="text-align:right;font-weight:700;">${fmtMoney(s.net_pnl)}</td>
-    </tr>`).join('');
-  }
-
-  // Filter setups
   const setups = led.setups.filter(s => {
     const sk = s.symbol_key || s.symbol;
     if (fSym && sk !== fSym) return false;
@@ -972,10 +1731,9 @@ function renderLedgerTables() {
     return true;
   });
   const sTb = document.getElementById('setupsTbody');
-  if (!setups.length) {
-    sTb.innerHTML = `<tr><td colspan="11" class="dim" style="text-align:center;padding:22px;">No completed batches/setups match your filters yet.</td></tr>`;
-  } else {
-    sTb.innerHTML = setups.map(s => `<tr>
+  sTb.innerHTML = !setups.length
+    ? `<tr><td colspan="11" class="dim" style="text-align:center;padding:24px;">No completed batches match your filters yet.</td></tr>`
+    : setups.map(s => `<tr>
       <td class="mono muted">${esc(s.close_time_utc)}</td>
       <td class="mono" style="font-size:11px;">${esc(s.batch_id)}</td>
       <td><strong>${esc(s.symbol_key || s.symbol)}</strong> <span class="dim mono">${esc(s.timeframe)}</span></td>
@@ -984,13 +1742,11 @@ function renderLedgerTables() {
       <td class="mono">${Number(s.total_lots).toFixed(2)}</td>
       <td class="mono">${Number(s.avg_entry).toFixed(5)} → ${Number(s.avg_exit).toFixed(5)}</td>
       <td class="mono ${clsMoney(s.net_pnl)}" style="font-weight:700;">${fmtMoney(s.net_pnl)}</td>
-      <td class="mono">${s.realized_r !== null && s.realized_r !== undefined ? (Number(s.realized_r) >= 0 ? '+' : '') + Number(s.realized_r).toFixed(2) + 'R' : '—'}</td>
+      <td class="mono">${s.realized_r != null ? (Number(s.realized_r) >= 0 ? '+' : '') + Number(s.realized_r).toFixed(2) + 'R' : '—'}</td>
       <td><span class="badge b-${esc(s.outcome)}">${esc(s.outcome)}</span></td>
       <td class="mono muted">${esc(s.status)}</td>
     </tr>`).join('');
-  }
 
-  // Filter tickets
   const tickets = led.tickets.filter(t => {
     const sk = t.symbol_key || t.symbol;
     if (fSym && sk !== fSym) return false;
@@ -1000,10 +1756,9 @@ function renderLedgerTables() {
     return true;
   });
   const tTb = document.getElementById('ticketsTbody');
-  if (!tickets.length) {
-    tTb.innerHTML = `<tr><td colspan="13" class="dim" style="text-align:center;padding:22px;">No closed tickets recorded yet.</td></tr>`;
-  } else {
-    tTb.innerHTML = tickets.map(t => {
+  tTb.innerHTML = !tickets.length
+    ? `<tr><td colspan="13" class="dim" style="text-align:center;padding:24px;">No closed tickets recorded yet.</td></tr>`
+    : tickets.map(t => {
       const costs = Number(t.commission || 0) + Number(t.swap || 0) + Number(t.fee || 0);
       return `<tr>
         <td class="mono muted">${esc(t.close_time_utc)}</td>
@@ -1016,19 +1771,21 @@ function renderLedgerTables() {
         <td class="mono">${fmtMoney(t.gross_profit)}</td>
         <td class="mono muted">${fmtMoney(costs)}</td>
         <td class="mono ${clsMoney(t.net_pnl)}" style="font-weight:700;">${fmtMoney(t.net_pnl)}</td>
-        <td class="mono">${t.realized_r !== null && t.realized_r !== undefined ? (Number(t.realized_r) >= 0 ? '+' : '') + Number(t.realized_r).toFixed(2) + 'R' : '—'}</td>
+        <td class="mono">${t.realized_r != null ? (Number(t.realized_r) >= 0 ? '+' : '') + Number(t.realized_r).toFixed(2) + 'R' : '—'}</td>
         <td class="mono" style="font-size:11px;">${esc(t.exit_reason)}</td>
         <td>
           <div class="note-cell">
-            <input type="text" id="note_${t.position_id}" value="${esc(t.note || '')}" placeholder="Add trade note…" />
+            <input type="text" id="note_${t.position_id}" value="${esc(t.note || '')}" placeholder="Add note…" />
             <button class="btn sm" onclick="saveNote(${t.position_id})">Save</button>
           </div>
         </td>
       </tr>`;
     }).join('');
-  }
 }
 
+/* =========================================================================
+   LIVE POSITIONS & POWERSHELL OPS
+   ========================================================================= */
 function renderOpenAndCompanion(snap) {
   const openPos = snap.open_positions || [];
   document.getElementById('cntOpen').textContent = String(openPos.length);
@@ -1037,10 +1794,9 @@ function renderOpenAndCompanion(snap) {
   document.getElementById('openSummaryTxt').textContent = `${ownedCount} bot-owned / ${openPos.length} total · Bot Floating: ${fmtMoney(floatSum)}`;
 
   const tb = document.getElementById('openTbody');
-  if (!openPos.length) {
-    tb.innerHTML = `<tr><td colspan="12" class="dim" style="text-align:center;padding:22px;">No open positions on this MT5 account.</td></tr>`;
-  } else {
-    tb.innerHTML = openPos.map(p => `<tr>
+  tb.innerHTML = !openPos.length
+    ? `<tr><td colspan="12" class="dim" style="text-align:center;padding:24px;">No open positions on this MT5 account.</td></tr>`
+    : openPos.map(p => `<tr>
       <td class="mono">#${p.ticket}</td>
       <td>${p.owned ? '<span class="badge b-VALIDATED">BOT</span>' : '<span class="badge b-FLAT">OTHER</span>'}</td>
       <td><strong>${esc(p.symbol_key)}</strong> <span class="dim mono">${esc(p.symbol)}</span></td>
@@ -1054,32 +1810,29 @@ function renderOpenAndCompanion(snap) {
       <td class="mono dim" style="font-size:11px;">${esc(p.comment)}</td>
       <td class="mono muted">${esc(p.time_utc)}</td>
     </tr>`).join('');
-  }
 
-  // PowerShell commands
   const ps = snap.powershell || {};
   const psItems = [
     ['Launch Journal + Armed Bot (DEMO or REAL Auto-Detected)', ps.all],
-    ['Run Read-Only Preflight (Checks DEMO/REAL Account, Zero Orders)', ps.preflight],
-    ['Start Paper Shadow Observer in PowerShell', ps.paper],
-    ['Start Armed Bot in PowerShell (Works on DEMO & REAL, Hot-Reloads Checklist)', ps.live],
-    ['Start Only Local Web Journal (http://127.0.0.1:8765/)', ps.journal],
+    ['Read-Only Preflight Inspection (Zero Orders)', ps.preflight],
+    ['Start Paper Shadow Observer', ps.paper],
+    ['Start Armed Live Scanner (Hot-Reloads Checklist & Sessions)', ps.live],
+    ['Start Local Web Journal Only', ps.journal],
   ];
   document.getElementById('psBox').innerHTML = psItems.map(([lbl, cmd], i) => `
     <div class="ps-label">${esc(lbl)}</div>
     <div class="ps-row">
       <code id="psCmd_${i}">${esc(cmd || '')}</code>
-      <button class="btn sm" onclick="copyText('psCmd_${i}')">Copy</button>
+      <button class="btn sm ghost" onclick="copyText('psCmd_${i}')">Copy</button>
     </div>
   `).join('');
 
-  // Console & recent audit events
   const lines = [];
   if (snap.bot.console_tail && snap.bot.console_tail.length) {
     lines.push('--- Managed Bot Console ---', ...snap.bot.console_tail);
   }
   if (snap.recent_events && snap.recent_events.length) {
-    lines.push('--- Recent MT5 Bot Audit Log (Newest First) ---');
+    lines.push('--- Recent MT5 Audit Events (Newest First) ---');
     for (const ev of snap.recent_events.slice(0, 20)) {
       lines.push(`[${ev.ts_utc || ''}] ${ev.event || ''} ${ev.symbol || ''} ${ev.side || ''} ${ev.reason || ev.batch_id || ''} ${ev.net_usd !== undefined ? fmtMoney(ev.net_usd) : ''}`.trim());
     }
@@ -1087,53 +1840,20 @@ function renderOpenAndCompanion(snap) {
   document.getElementById('consoleBox').textContent = lines.length
     ? lines.join('\n')
     : 'No console lines yet. Start the bot here or in PowerShell to stream live events.';
-  document.getElementById('lastPollTxt').textContent = snap.last_poll_utc ? `Last MT5 poll: ${snap.last_poll_utc}` : '';
+  document.getElementById('lastPollTxt').textContent = snap.last_poll_utc ? `Last sync: ${snap.last_poll_utc}` : '';
 }
 
-function fmtLocalHM(epochS) {
-  if (!epochS) return '—';
-  return new Date(Number(epochS) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-}
-
-function renderSessionAdvisory(snap) {
-  const adv = snap.session_advisory || {};
-  const sev = adv.severity || 'good';
-  const sp = document.getElementById('sessPill');
-  const pillCls = sev === 'block' ? 'pill err' : (sev === 'avoid' || sev === 'caution' ? 'pill warn' : 'pill ok');
-  sp.className = pillCls;
-  const label = adv.active_label || (snap.session_now && snap.session_now.active_session) || 'OFF';
-  const pillStatus = adv.is_do_not_trade ? 'DO NOT TRADE' : (sev === 'caution' ? 'GOLD OK · NO FX' : 'OPEN');
-  document.getElementById('sessPillTxt').textContent = `${label} · ${pillStatus}`;
-
-  const box = document.getElementById('sessionAdvisory');
-  box.className = `advisory sev-${sev}`;
-  const icon = sev === 'block' ? '⛔' : (sev === 'avoid' ? '⚠️' : (sev === 'caution' ? '🟡' : '🟢'));
-  document.getElementById('advTitle').textContent = `${icon} ${adv.headline || 'Session Status'}`;
-  document.getElementById('advMsg').textContent = adv.message || '';
-
-  const now = new Date();
-  const localStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-  const utcStr = now.toISOString().slice(11, 16);
-  const tzName = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
-  document.getElementById('advClock').textContent = `Now: ${localStr} (${tzName}) · ${utcStr} UTC`;
-
-  const avoidEl = document.getElementById('advAvoidList');
-  const wins = adv.avoid_windows || [];
-  const chips = wins.map(w =>
-    `<span class="avoid-chip"><strong>${esc(w.label)}:</strong> <span class="mono">${fmtLocalHM(w.start_epoch_s)}–${fmtLocalHM(w.end_epoch_s)}</span></span>`
-  );
-  chips.push(`<span class="avoid-chip"><strong>Quiet Gaps:</strong> Pre-London &amp; Late US</span>`);
-  avoidEl.innerHTML = `<span style="font-weight:700;color:var(--text);">When Not to Trade (Your Local Time):</span> ${chips.join(' ')}`;
-}
-
+/* =========================================================================
+   MASTER SNAPSHOT RENDERER
+   ========================================================================= */
 function renderSnapshot(snap, forceForm = false) {
   SNAP = snap;
   document.getElementById('verTag').textContent = 'v' + snap.version;
   document.getElementById('ovPathTxt').textContent = snap.overrides_path;
-  document.getElementById('ovUpdatedTxt').textContent = snap.overrides_updated_utc ? `Last saved: ${snap.overrides_updated_utc}` : 'Using base YAML defaults';
+  document.getElementById('ovUpdatedTxt').textContent = snap.overrides_updated_utc ? `Last saved: ${snap.overrides_updated_utc}` : 'Using default configuration';
   document.getElementById('chkAllMagic').checked = Boolean(snap.include_all_magic);
 
-  // MT5 Pill & Banner (supports both DEMO and REAL seamlessly)
+  // MT5 Status (Sidebar + Top + KPIs)
   const mt5Pill = document.getElementById('mt5Pill');
   const mt5Banner = document.getElementById('mt5Banner');
   const btnLive = document.getElementById('btnStartLive');
@@ -1141,43 +1861,46 @@ function renderSnapshot(snap, forceForm = false) {
     const a = snap.mt5.account;
     const acctType = a.account_type || a.trade_mode || 'MT5';
     mt5Pill.className = a.is_real ? 'pill real' : 'pill ok';
-    document.getElementById('mt5PillTxt').textContent = `MT5 ${acctType} #${a.login} · ${a.server} (${a.margin_mode})`;
+    document.getElementById('mt5PillTxt').textContent = acctType;
+    document.getElementById('sbEquity').textContent = fmtBal(a.equity);
+    document.getElementById('sbAcctMeta').textContent = `#${a.login} · ${a.server}`;
     btnLive.textContent = a.is_real ? 'Start Armed (REAL)' : `Start Armed (${acctType})`;
     mt5Banner.classList.add('hidden');
-    document.getElementById('kpiEquity').textContent = `${fmtBal(a.equity)} / ${fmtBal(a.balance)}`;
-    document.getElementById('kpiFloat').innerHTML = `${esc(acctType)} · Floating: <span class="mono ${clsMoney(a.floating_pnl)}">${fmtMoney(a.floating_pnl)}</span> · Free: ${fmtBal(a.margin_free)}`;
+    document.getElementById('kpiEquity').textContent = fmtBal(a.equity);
+    document.getElementById('kpiFloat').innerHTML = `Bal ${fmtBal(a.balance)} · Float <span class="mono ${clsMoney(a.floating_pnl)}">${fmtMoney(a.floating_pnl)}</span>`;
   } else {
     mt5Pill.className = 'pill warn';
-    document.getElementById('mt5PillTxt').textContent = 'MT5: Waiting for terminal';
-    btnLive.textContent = 'Start Armed Live';
+    document.getElementById('mt5PillTxt').textContent = 'Offline';
+    document.getElementById('sbEquity').textContent = 'Offline';
+    document.getElementById('sbAcctMeta').textContent = 'Open MT5 terminal to connect';
+    btnLive.textContent = 'Start Armed';
     mt5Banner.classList.remove('hidden');
     document.getElementById('mt5BannerMsg').textContent = snap.mt5.error || 'Waiting for MetaTrader 5 terminal…';
     document.getElementById('kpiEquity').textContent = 'Offline';
-    document.getElementById('kpiFloat').textContent = 'Connect MT5 (DEMO or REAL) to stream balance';
+    document.getElementById('kpiFloat').textContent = 'Connect MT5 (DEMO or REAL)';
   }
 
-  // Session Pill & Live Do-Not-Trade Advisory Banner
   renderSessionAdvisory(snap);
 
-  // Bot Pill & Buttons
+  // Bot Engine Status
   const b = snap.bot;
   const bp = document.getElementById('botPill');
   const connType = (snap.mt5 && snap.mt5.account && (snap.mt5.account.account_type || snap.mt5.account.trade_mode)) || 'LIVE';
   if (b.managed_running) {
     bp.className = b.armed ? (connType === 'REAL' ? 'pill real' : 'pill ok') : 'pill info';
-    document.getElementById('botPillTxt').textContent = `Bot: ${b.armed ? 'ARMED ' + connType : 'PAPER'} (PID ${b.pid})`;
+    document.getElementById('botPillTxt').textContent = b.armed ? `ARMED ${connType}` : 'PAPER';
     document.getElementById('btnStartPaper').classList.add('hidden');
     document.getElementById('btnStartLive').classList.add('hidden');
     document.getElementById('btnStopBot').classList.remove('hidden');
   } else if (b.external_active) {
     bp.className = 'pill ok';
-    document.getElementById('botPillTxt').textContent = 'Bot: PowerShell Active';
+    document.getElementById('botPillTxt').textContent = 'PowerShell';
     document.getElementById('btnStartPaper').classList.remove('hidden');
     document.getElementById('btnStartLive').classList.remove('hidden');
     document.getElementById('btnStopBot').classList.add('hidden');
   } else {
     bp.className = 'pill';
-    document.getElementById('botPillTxt').textContent = 'Bot: Stopped';
+    document.getElementById('botPillTxt').textContent = 'Stopped';
     document.getElementById('btnStartPaper').classList.remove('hidden');
     document.getElementById('btnStartLive').classList.remove('hidden');
     document.getElementById('btnStopBot').classList.add('hidden');
@@ -1186,45 +1909,49 @@ function renderSnapshot(snap, forceForm = false) {
   // Kill Switch
   const killOn = Boolean(b.kill_switch_active);
   document.getElementById('killBanner').classList.toggle('hidden', !killOn);
-  document.getElementById('btnKill').textContent = killOn ? 'Kill Switch: ACTIVE' : 'Kill Switch: OFF';
+  const btnKill = document.getElementById('btnKill');
+  btnKill.className = killOn ? 'btn danger-solid' : 'btn danger';
+  document.getElementById('btnKillTxt').textContent = killOn ? 'Kill Switch: ACTIVE' : 'Kill Switch: OFF';
 
   // Journal KPIs
   const k = snap.ledger.kpis;
   const netEl = document.getElementById('kpiNet');
   netEl.textContent = fmtMoney(k.net_pnl);
-  netEl.className = 'val ' + clsMoney(k.net_pnl);
+  netEl.className = 'kpi-val ' + clsMoney(k.net_pnl);
   document.getElementById('kpiToday').innerHTML = `Today: <span class="mono ${clsMoney(k.today_pnl)}">${fmtMoney(k.today_pnl)}</span> (${k.today_trades})`;
-  document.getElementById('kpiCounts').textContent = `${k.closed_tickets} / ${k.completed_setups}`;
-  document.getElementById('kpiWR').textContent = `Win Rate: ${k.win_rate.toFixed(1)}% (${k.wins}W / ${k.losses}L)`;
+  document.getElementById('kpiWRVal').textContent = `${k.win_rate.toFixed(1)}%`;
+  document.getElementById('kpiWRMeta').textContent = `${k.wins}W / ${k.losses}L · Avg ${fmtMoney(k.avg_pnl)}`;
+  const wrTotal = (k.wins || 0) + (k.losses || 0);
+  const wrPct = wrTotal ? (100 * k.wins / wrTotal) : 0;
+  document.getElementById('wrBarPos').style.width = `${wrPct.toFixed(1)}%`;
+  document.getElementById('wrBarNeg').style.width = `${wrTotal ? (100 - wrPct).toFixed(1) : 0}%`;
+
   document.getElementById('kpiPF').textContent = Number(k.profit_factor).toFixed(2);
-  document.getElementById('kpiAvg').textContent = `Avg/Ticket: ${fmtMoney(k.avg_pnl)}`;
+  document.getElementById('kpiR').textContent = k.total_r != null ? `Total R: ${k.total_r >= 0 ? '+' : ''}${k.total_r}R` : 'Total R: —';
   document.getElementById('kpiDD').textContent = `-$${Number(k.max_drawdown).toFixed(2)}`;
-  document.getElementById('kpiR').textContent = k.total_r !== null ? `Total R: ${k.total_r >= 0 ? '+' : ''}${k.total_r}R` : 'Total R: —';
+  document.getElementById('kpiCounts').textContent = `${k.closed_tickets} tickets · ${k.completed_setups} batches`;
   document.getElementById('cntClosed').textContent = String(k.closed_tickets);
 
-  // Form hydration (never clobber user's unsaved edits!)
-  if (forceForm || !FORM_DIRTY && Object.keys(DRAFT_ROWS).length === 0) {
+  if (forceForm || (!FORM_DIRTY && Object.keys(DRAFT_ROWS).length === 0)) {
     hydrateDraftFromSnapshot(snap);
-  } else if (!FORM_DIRTY) {
-    updateLiveQuotesOnly(snap);
   } else {
     updateLiveQuotesOnly(snap);
   }
 
   renderEquitySVG(snap.ledger.equity_curve || []);
+  renderDailyAndDistribution(snap.ledger);
+  renderOverviewWidgets(snap);
   renderLedgerTables();
   renderOpenAndCompanion(snap);
 }
 
+/* =========================================================================
+   API CALLS
+   ========================================================================= */
 async function api(url, opts = {}) {
-  const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json' },
-    ...opts,
-  });
+  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts });
   const data = await res.json();
-  if (!res.ok || data.ok === false) {
-    throw new Error(data.error || `HTTP ${res.status}`);
-  }
+  if (!res.ok || data.ok === false) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
 }
 
@@ -1232,15 +1959,13 @@ async function pollSnapshot(forceForm = false) {
   try {
     const snap = await api('/api/snapshot');
     renderSnapshot(snap, forceForm);
-  } catch (e) {
-    // Silent background retry
-  }
+  } catch (e) {}
 }
 
 async function saveConfig() {
   const enabled = Object.entries(DRAFT_ROWS).filter(([, d]) => d.enabled).map(([sk]) => sk);
   if (!enabled.length) {
-    showToast('Select at least 1 symbol in the checklist.', true);
+    showToast('Select at least 1 instrument before saving.', true);
     return;
   }
   const payload = {
@@ -1253,18 +1978,18 @@ async function saveConfig() {
   try {
     const res = await api('/api/config', { method: 'POST', body: JSON.stringify(payload) });
     renderSnapshot(res.snapshot, true);
-    showToast(`Saved! ${enabled.length} symbol(s) active — running bot hot-reloads automatically.`);
+    showToast(`Saved! ${enabled.length} instrument(s) active — running bot hot-reloads automatically.`);
   } catch (e) {
     showToast(e.message, true);
   }
 }
 
 async function resetConfig() {
-  if (!confirm('Reset symbol checklist, lot sizes, and batch counts back to Exness M30 defaults?')) return;
+  if (!confirm('Reset instruments, sessions, lot sizes, and batch counts back to defaults?')) return;
   try {
     const res = await api('/api/config/reset', { method: 'POST', body: '{}' });
     renderSnapshot(res.snapshot, true);
-    showToast('Reset to Exness M30 defaults.');
+    showToast('Restored default instrument & session configuration.');
   } catch (e) {
     showToast(e.message, true);
   }
@@ -1289,9 +2014,7 @@ async function syncNow() {
   }
 }
 
-async function toggleAllMagic() {
-  await syncNow();
-}
+async function toggleAllMagic() { await syncNow(); }
 
 async function saveNote(posId) {
   const inp = document.getElementById('note_' + posId);
@@ -1305,7 +2028,7 @@ async function saveNote(posId) {
 
 async function startBot(armed) {
   if (FORM_DIRTY) {
-    showToast('Save your checklist changes first before starting the bot.', true);
+    showToast('Save your instrument changes first before starting the bot.', true);
     return;
   }
   const acct = SNAP && SNAP.mt5 && SNAP.mt5.account;
@@ -1348,18 +2071,18 @@ async function toggleKill(explicitState) {
 
 async function runPreflight() {
   document.getElementById('preflightModal').classList.remove('hidden');
-  document.getElementById('preflightBody').innerHTML = '<div class="muted">Running read-only MT5 preflight across checked symbols…</div>';
+  document.getElementById('preflightBody').innerHTML = '<div class="muted">Running read-only MT5 preflight across enabled instruments…</div>';
   try {
     const res = await api('/api/preflight', { method: 'POST', body: '{}' });
     const pf = res.preflight;
     const a = pf.account || {};
     const acctType = a.account_type || 'UNKNOWN';
     const typeBadge = a.is_real
-      ? `<span class="pill real" style="padding:2px 8px;">REAL ACCOUNT</span>`
-      : `<span class="pill ok" style="padding:2px 8px;">${esc(acctType)} ACCOUNT</span>`;
+      ? `<span class="pill real">REAL ACCOUNT</span>`
+      : `<span class="pill ok">${esc(acctType)} ACCOUNT</span>`;
     const readyBadge = pf.can_execute_live
-      ? `<span class="pill ok" style="padding:2px 8px;">READY FOR ${esc(acctType)} EXECUTION</span>`
-      : `<span class="pill warn" style="padding:2px 8px;">PREFLIGHT ONLY (CHECK WARNINGS)</span>`;
+      ? `<span class="pill ok">READY FOR ${esc(acctType)}</span>`
+      : `<span class="pill warn">CHECK WARNINGS</span>`;
     const warnHtml = (pf.warnings || []).length
       ? `<div class="banner warn" style="margin:10px 0;">${pf.warnings.map(w => `<div>• ${esc(w)}</div>`).join('')}</div>`
       : '';
@@ -1367,26 +2090,24 @@ async function runPreflight() {
       <td><strong>${esc(l.symbol_key)}</strong> <span class="dim mono">${esc(l.broker_symbol)}</span></td>
       <td class="mono">${esc(l.tf)}</td>
       <td class="mono">${l.lots} × ${l.batch_count} = <strong>${l.total_batch_lots}</strong></td>
-      <td><span class="badge b-${esc(l.h1_ema_bias)}">H1:${esc(l.h1_ema_bias)}</span> <span class="badge b-${esc(l.h4_ema_bias)}">H4:${esc(l.h4_ema_bias)}</span></td>
+      <td><span class="badge b-${esc(l.h1_ema_bias)}">H1 ${esc(l.h1_ema_bias)}</span> <span class="badge b-${esc(l.h4_ema_bias)}">H4 ${esc(l.h4_ema_bias)}</span></td>
       <td class="mono">${l.spread ?? '—'}</td>
-      <td class="mono">${esc(l.session_label || (l.use_session_filter ? 'Filtered' : '24h'))} (${l.session_allowed ? 'OPEN' : 'WAIT'})</td>
+      <td class="mono">${esc(l.session_label || 'Filtered')} (${l.session_allowed ? 'OPEN' : 'PAUSED'})</td>
       <td class="mono">LB=${l.sweep_lookback_bars} TP=${l.tp_rr}R BE=${l.breakeven_rr}R</td>
       <td class="mono">${l.sample_batch_risk_usd != null ? '$' + l.sample_batch_risk_usd : (l.sample_plan_blocked || '—')}</td>
     </tr>`).join('');
     document.getElementById('preflightBody').innerHTML = `
-      <div style="margin-bottom:10px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;" class="mono">
-        ${typeBadge}
-        ${readyBadge}
+      <div style="margin-bottom:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;" class="mono">
+        ${typeBadge} ${readyBadge}
         <span>Login: <strong>#${a.login}</strong> (${esc(a.server)})</span>
         <span>Margin: <strong>${esc(a.margin_mode || '—')}</strong></span>
-        <span>Currency: <strong>${esc(a.currency || '—')}</strong></span>
         <span>Equity: <strong>${fmtBal(a.equity)}</strong></span>
-        <span>Algo Trading: <strong>${a.ready_to_trade ? 'ON' : 'OFF'}</strong></span>
+        <span>Algo: <strong>${a.ready_to_trade ? 'ON' : 'OFF'}</strong></span>
         <span>Magic: <strong>${pf.magic}</strong></span>
       </div>
       ${warnHtml}
       <div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>Symbol</th><th>TF</th><th>Lots × Batch</th><th>H1 / H4</th><th>Spread</th><th>Session</th><th>Params</th><th>Est. Batch Risk</th></tr></thead>
+        <thead><tr><th>Instrument</th><th>TF</th><th>Lots × Batch</th><th>H1 / H4</th><th>Spread</th><th>Session</th><th>Params</th><th>Est. Risk</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
     `;
@@ -1398,12 +2119,10 @@ function closePreflight() { document.getElementById('preflightModal').classList.
 
 function copyText(id) {
   const txt = document.getElementById(id)?.textContent || '';
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(txt).then(() => showToast('Copied PowerShell command!'));
-  }
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => showToast('Copied PowerShell command!'));
 }
 
-// Initial boot + 2.5s real-time polling
+updateThemeControls();
 pollSnapshot(true);
 setInterval(() => pollSnapshot(false), 2500);
 </script>

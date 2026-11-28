@@ -224,9 +224,18 @@ def test_config_yaml_loads_and_preflight_and_paper_vs_armed_demo_and_kill_switch
     from datetime import datetime, timezone
 
     repo_cfg = Path(__file__).resolve().parents[1] / "config.yaml"
-    cfg = load_config(repo_cfg)
+    cfg = load_config(repo_cfg).model_copy(deep=True)
     assert cfg.run.mode == "paper"
     assert cfg.strategy.magic == 26112840
+    # Attach a test-only GBPJPY profile for the M15 synthetic fixture below
+    cfg.strategy.symbols["GBPJPY"] = SymbolProfile(
+        aliases=["GBPJPYm"],
+        lots=0.05,
+        pip_size=0.01,
+        max_spread=0.04,
+        use_session_filter=True,
+        allowed_sessions=["LONDON", "LDN_NY_OVERLAP"],
+    )
 
     # Prepare MockMT5 with clean downtrend on GBPJPYm M15 during London/NY Overlap (2026-06-10 14:00 UTC)
     mt = MockMT5()

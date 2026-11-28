@@ -2,8 +2,8 @@
 
 Exness real-tick validated **M30 Pullback Liquidity-Sweep + EMA 9/21** MT5 companion bot — **works seamlessly on BOTH DEMO and REAL MT5 accounts** with automatic account detection & per-account state/journal isolation:
 - **Preflight Account Detection (DEMO & REAL)**: inspects connected account type (`DEMO` / `REAL`), margin mode (`HEDGING` / `NETTING`), balance/equity, Algo Trading permission, symbol matching, spreads & H1/H4 bias without placing orders.
-- **Local Web Journal & Control Desk** at `http://127.0.0.1:8765/` (100% offline dark-theme UI, loopback-only stdlib HTTP server)
-- **Table-like Multi-Symbol Checklist & Per-Symbol Session Dropdown** (`XAUUSD` default: `Asia + London + Overlap`; `EURUSD` & FX default: `London + Overlap`; `US30`/`NAS100` default: `Overlap + NY`; `BTCUSD` default: `24h`)
+- **Institutional Local Web Desk & Journal** at `http://127.0.0.1:8765/` (persistent sidebar navigation, **Light / Dark theme switcher**, executive Overview dashboard with Equity & Daily PnL charts, loopback-only stdlib HTTP server)
+- **Clean Supported Gold & FX Checklist & Per-Symbol Session Dropdown** (`XAUUSD` default: `Asia + London + Overlap`; `EURUSD`, `AUDUSD`, `USDCAD`, `EURJPY` default: `London + Overlap` — unsupported indices/crypto removed)
 - **Live "When Not to Trade" Warning Banner** in the Web Journal (clear plain-English alerts during Daily Rollover, Post-London NY Afternoon, Quiet Off-Session Gaps, Weekend Close, and Asia FX hours — automatically displayed in your local timezone)
 - **Configurable Lot Size & Batch Entries (`1..20` entries per signal)** with atomic hot-reload (`config.journal.overrides.json`)
 - **Real-Time MT5 Closed-Trade Journal** (SQLite + single-writer OS lock + partial-exit aware + batch setup rollup + atomic `tickets.csv` & `setups.csv` exports + inline SVG equity curve)

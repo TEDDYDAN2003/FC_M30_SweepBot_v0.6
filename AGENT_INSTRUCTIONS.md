@@ -30,12 +30,10 @@ Each symbol in `config.yaml` carries its own validated M30 settings (which can b
 | **XAUUSD** | `VALIDATED` (Checked) | `XAUUSDm`, `GOLDm` | `Asia + London + Overlap` | `ON` | `10` | `2.25R` | `1.00R` |
 | **EURUSD** | `VALIDATED` (Checked) | `EURUSDm` | `London + Overlap` | `ON` | `12` | `1.75R` | `0.00R` |
 | **AUDUSD** | `OPTIONAL` (Unchecked) | `AUDUSDm` | `London + Overlap` | `ON` | `12` | `1.75R` | `0.00R` |
-| `USDCAD`, `EURJPY` | `EXPERIMENTAL` | `*m` variants | `London + Overlap` | `ON` | `12` | `1.75R` | `0.00R` |
-| `US30`, `NAS100` | `EXPERIMENTAL` | `*m` / `USTECm` | `Overlap + NY (US Cash)` | `ON` | `10` | `2.00R` | `1.00R` |
-| `BTCUSD` | `EXPERIMENTAL` | `BTCUSDm` | `24h (All Sessions)` | `ON` | `10` | `2.00R` | `1.00R` |
-| `GBPUSD`, `USDJPY`, `GBPJPY`, `XAGUSD` | `RETIRED` | `*m` variants | FX: `London + Overlap` / `XAGUSD`: `Asia + London + Overlap` | `ON` | `10–12` | `1.75–2.0R` | `0–1.0R` |
+| **USDCAD** | `OPTIONAL` (Unchecked) | `USDCADm` | `London + Overlap` | `ON` | `12` | `1.75R` | `0.00R` |
+| **EURJPY** | `OPTIONAL` (Unchecked) | `EURJPYm` | `London + Overlap` | `ON` | `12` | `1.75R` | `0.00R` |
 
-> **Note:** Each symbol has its own **Sessions Included** dropdown in the Web Journal (`http://127.0.0.1:8765/`) with its default clearly marked, and the Journal displays a clear live **"When Not to Trade"** warning banner during Daily Rollover, Post-London NY Afternoon, Quiet Gaps, Weekend Close, and Asia FX hours. Rollover spread blackout (`21:55–23:05 UTC`) and broker maintenance (`23:45–01:05 America/New_York`) always remain active on all symbols.
+> **Note:** Unsupported indices (`US30`, `NAS100`), crypto (`BTCUSD`), and retired pairs have been removed so the Web Desk (`http://127.0.0.1:8765/`) only displays supported Gold & FX instruments. The Web Desk features a persistent sidebar, Light/Dark theme switcher, an executive Overview dashboard (Equity curve, Daily PnL & Side Attribution, Active Watchlist), per-symbol **Sessions Included** dropdowns with `(Default)` clearly labeled, and a live **"When Not to Trade"** warning banner. Rollover spread blackout (`21:55–23:05 UTC`) and broker maintenance (`23:45–01:05 America/New_York`) always remain active.
 
 ---
 
