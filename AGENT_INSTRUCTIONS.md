@@ -25,15 +25,17 @@
 
 Each symbol in `config.yaml` carries its own validated M30 settings (which can be tuned live from `http://127.0.0.1:8765/`):
 
-| Symbol | Tier | Broker Aliases | Session Filter | H4 Filter | Sweep LB | TP (R) | BE (R) | Exness Real-Tick Result ($10k, 1% risk) |
-|---|---|---|---|---|---|---|---|---|
-| **XAUUSD** | `VALIDATED` (Checked) | `XAUUSDm`, `GOLDm` | `OFF` (24h, rollover safe) | `ON` | `10` | `2.25R` | `1.00R` | Train `286` tr, `PF 1.39`, `+$5,745`, DD `10.1%` |
-| **EURUSD** | `VALIDATED` (Checked) | `EURUSDm` | `ON` (London + NY) | `ON` | `12` | `1.75R` | `0.00R` | Train `100` tr (`PF 1.60`) \| 2026 Fwd `45` tr (`PF 1.36`) |
-| **AUDUSD** | `OPTIONAL` (Unchecked) | `AUDUSDm` | `ON` (London + NY) | `ON` | `12` | `1.75R` | `0.00R` | Train `53` tr (`PF 1.28`, `+$708`, DD `5.4%`) |
-| `USDCAD`, `EURJPY`, `US30`, `NAS100`, `BTCUSD` | `EXPERIMENTAL` | `*m` variants | Per-symbol | `ON` | `10–12` | `1.75–2.0R` | `0–1.0R` | Test in Shadow/Tester before real risk |
-| `GBPUSD`, `USDJPY`, `GBPJPY`, `XAGUSD` | `RETIRED` | `*m` variants | Per-symbol | `ON` | `10–12` | `1.75–2.0R` | `0–1.0R` | Unprofitable on M30 tests — keep unchecked |
+| Symbol | Tier | Broker Aliases | Default Sessions (Editable Dropdown) | H4 Filter | Sweep LB | TP (R) | BE (R) |
+|---|---|---|---|---|---|---|---|
+| **XAUUSD** | `VALIDATED` (Checked) | `XAUUSDm`, `GOLDm` | `Asia + London + Overlap` | `ON` | `10` | `2.25R` | `1.00R` |
+| **EURUSD** | `VALIDATED` (Checked) | `EURUSDm` | `London + Overlap` | `ON` | `12` | `1.75R` | `0.00R` |
+| **AUDUSD** | `OPTIONAL` (Unchecked) | `AUDUSDm` | `London + Overlap` | `ON` | `12` | `1.75R` | `0.00R` |
+| `USDCAD`, `EURJPY` | `EXPERIMENTAL` | `*m` variants | `London + Overlap` | `ON` | `12` | `1.75R` | `0.00R` |
+| `US30`, `NAS100` | `EXPERIMENTAL` | `*m` / `USTECm` | `Overlap + NY (US Cash)` | `ON` | `10` | `2.00R` | `1.00R` |
+| `BTCUSD` | `EXPERIMENTAL` | `BTCUSDm` | `24h (All Sessions)` | `ON` | `10` | `2.00R` | `1.00R` |
+| `GBPUSD`, `USDJPY`, `GBPJPY`, `XAGUSD` | `RETIRED` | `*m` variants | FX: `London + Overlap` / `XAGUSD`: `Asia + London + Overlap` | `ON` | `10–12` | `1.75–2.0R` | `0–1.0R` |
 
-> **Note:** Rollover spread blackout (`21:55–23:05 UTC`) and broker maintenance window (`23:45–01:05 America/New_York`) remain active on ALL symbols, including 24h `XAUUSD`.
+> **Note:** Each symbol has its own **Sessions Included** dropdown in the Web Journal (`http://127.0.0.1:8765/`) with its default clearly marked, and the Journal displays a clear live **"When Not to Trade"** warning banner during Daily Rollover, Post-London NY Afternoon, Quiet Gaps, Weekend Close, and Asia FX hours. Rollover spread blackout (`21:55–23:05 UTC`) and broker maintenance (`23:45–01:05 America/New_York`) always remain active on all symbols.
 
 ---
 

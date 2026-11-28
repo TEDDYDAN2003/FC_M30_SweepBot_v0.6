@@ -10,7 +10,15 @@ from zoneinfo import ZoneInfo
 import yaml
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from .sessions import SessionName, SessionState, classify_session, in_clock_window, parse_hhmm
+from .sessions import (
+    SessionName,
+    SessionState,
+    build_session_advisory,
+    classify_session,
+    in_clock_window,
+    normalize_allowed_sessions,
+    parse_hhmm,
+)
 
 TF_MINUTES: dict[str, int] = {
     "M1": 1,
@@ -116,11 +124,11 @@ class RolloverWindow(BaseModel):
 
 
 class TradingSessionsConfig(BaseModel):
-    """Top-down institutional session filter (London, New York, LDN/NY Overlap)."""
+    """Top-down institutional session filter (Asia, London, LDN/NY Overlap, New York)."""
 
     enabled: bool = True
     allowed_sessions: list[SessionName] = Field(
-        default_factory=lambda: ["LONDON", "LDN_NY_OVERLAP", "NEW_YORK"],
+        default_factory=lambda: ["LONDON", "LDN_NY_OVERLAP"],
         min_length=1,
     )
     london_start: str = "08:00"      # Europe/London (DST-aware)
@@ -137,6 +145,14 @@ class TradingSessionsConfig(BaseModel):
     def _check_times(cls, v: str) -> str:
         parse_hhmm(v)
         return v
+
+    @field_validator("allowed_sessions")
+    @classmethod
+    def _normalize_sessions(cls, v: list[SessionName]) -> list[SessionName]:
+        norm = normalize_allowed_sessions(v)
+        if not norm:
+            raise ValueError("allowed_sessions must contain at least one valid session.")
+        return norm
 
 
 class SessionsConfig(BaseModel):
@@ -188,6 +204,25 @@ class SessionsConfig(BaseModel):
             asia_end_utc=ts.asia_end_utc,
             enabled=ts.enabled,
             allowed_sessions=ts.allowed_sessions,
+            blackout_reason=bo,
+        )
+
+    def session_advisory(self, now_epoch_s: float, market_tz: str) -> dict[str, object]:
+        """Return a simple, plain-English live trading-time warning (no stats)."""
+        bo = self.blackout_reason(now_epoch_s, market_tz)
+        ts = self.trading_sessions
+        ro = self.rollover_blackout
+        return build_session_advisory(
+            now_epoch_s,
+            london_start=ts.london_start,
+            london_end=ts.london_end,
+            ny_start=ts.ny_start,
+            ny_end=ts.ny_end,
+            asia_start_utc=ts.asia_start_utc,
+            asia_end_utc=ts.asia_end_utc,
+            rollover_start=ro.start if ro is not None else None,
+            rollover_end=ro.end if ro is not None else None,
+            rollover_tz=ro.tz if ro is not None else "UTC",
             blackout_reason=bo,
         )
 
@@ -397,11 +432,22 @@ class SymbolProfile(BaseModel):
     pip_size: float = Field(0.01, gt=0.0)
     max_spread: float | None = Field(default=None, gt=0.0)
     use_session_filter: bool | None = None
+    allowed_sessions: list[SessionName] | None = None
     sweep_lookback_bars: int | None = Field(default=None, ge=3, le=60)
     tp_rr: float | None = Field(default=None, ge=0.5, le=10.0)
     breakeven_rr: float | None = Field(default=None, ge=0.0, le=5.0)
     validation_tier: Literal["VALIDATED", "OPTIONAL", "RETIRED", "EXPERIMENTAL"] = "EXPERIMENTAL"
     notes: str = ""
+
+    @field_validator("allowed_sessions")
+    @classmethod
+    def _check_symbol_sessions(cls, v: list[SessionName] | None) -> list[SessionName] | None:
+        if v is None:
+            return None
+        norm = normalize_allowed_sessions(v)
+        if not norm:
+            raise ValueError("allowed_sessions must contain at least one valid session.")
+        return norm
 
 
 class StrategyConfig(BaseModel):
@@ -473,18 +519,24 @@ class RootConfig(BaseModel):
     strategy: StrategyConfig
 
     def sessions_for_symbol(self, symbol_key: str) -> SessionsConfig:
-        """Return SessionsConfig honoring per-symbol 24h vs London+NY session override.
+        """Return SessionsConfig honoring per-symbol session filter & allowed sessions.
 
         Note: rollover_blackout and maintenance windows ALWAYS remain active.
         """
         prof = self.strategy.symbols.get(symbol_key)
-        if prof is None or prof.use_session_filter is None:
+        if prof is None:
             return self.sessions
-        if prof.use_session_filter == self.sessions.trading_sessions.enabled:
+        updates: dict[str, object] = {}
+        if (
+            prof.use_session_filter is not None
+            and prof.use_session_filter != self.sessions.trading_sessions.enabled
+        ):
+            updates["enabled"] = prof.use_session_filter
+        if prof.allowed_sessions is not None:
+            updates["allowed_sessions"] = list(prof.allowed_sessions)
+        if not updates:
             return self.sessions
-        ts = self.sessions.trading_sessions.model_copy(
-            update={"enabled": prof.use_session_filter}
-        )
+        ts = self.sessions.trading_sessions.model_copy(update=updates)
         return self.sessions.model_copy(update={"trading_sessions": ts})
 
 

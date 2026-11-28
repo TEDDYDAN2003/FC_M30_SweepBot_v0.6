@@ -21,6 +21,7 @@ from .indicators import compute_snapshot, evaluate_trend_fibonacci, project_live
 from .ltf import analyze_ltf_structure
 from .orders import Grid, OrderBlock, compute_line_reaction_plan
 from .overrides import apply_overrides, load_overrides, resolve_overrides_path
+from .sessions import session_label_for, session_preset_for
 from .smc import compute_smc_context
 from .strategy import evaluate_open_position_protection, htf_ema_bias, step_lane_strategy
 
@@ -80,7 +81,9 @@ def run_preflight(
         fresh = quote_is_fresh(tick, now_s, cfg.strategy.limits.max_quote_age_s)
         spread = round(float(tick.ask) - float(tick.bid), grid.digits) if tick else None
         sym_strat = cfg.strategy.for_symbol(key)
-        sym_sess = cfg.sessions_for_symbol(key).evaluate_session(now_s, cfg.run.market_close_timezone)
+        sym_sess_cfg = cfg.sessions_for_symbol(key)
+        sym_sess = sym_sess_cfg.evaluate_session(now_s, cfg.run.market_close_timezone)
+        sym_ts = sym_sess_cfg.trading_sessions
 
         for tf in tfs:
             step_s = TF_MINUTES[tf] * 60
@@ -126,7 +129,10 @@ def run_preflight(
                 "lots": sym_cfg.lots,
                 "batch_count": sym_cfg.batch_count,
                 "total_batch_lots": round(sym_cfg.lots * sym_cfg.batch_count, 8),
-                "use_session_filter": cfg.sessions_for_symbol(key).trading_sessions.enabled,
+                "use_session_filter": sym_ts.enabled,
+                "allowed_sessions": list(sym_ts.allowed_sessions),
+                "session_preset": session_preset_for(sym_ts.enabled, sym_ts.allowed_sessions),
+                "session_label": session_label_for(sym_ts.enabled, sym_ts.allowed_sessions),
                 "session_allowed": sym_sess.entry_allowed,
                 "sweep_lookback_bars": sym_strat.sweep_reaction.sweep_lookback_bars,
                 "tp_rr": sym_strat.risk.tp_rr,

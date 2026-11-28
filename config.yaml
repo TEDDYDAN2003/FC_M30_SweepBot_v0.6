@@ -38,9 +38,11 @@ journal:
   overrides_file: "config.journal.overrides.json"
 
 sessions:
-  # Default session schedule (applies unless a symbol overrides use_session_filter):
-  #   - XAUUSD overrides use_session_filter: false (24h validated on Exness M30)
-  #   - EURUSD & AUDUSD override use_session_filter: true (London + NY validated)
+  # Default session schedule (individual symbols define their own validated defaults below):
+  #   - XAUUSD & XAGUSD: Asia + London + London-NY Overlap (skips Post-London NY & rollover)
+  #   - EURUSD & FX Majors: London + London-NY Overlap (skips Asia & Post-London NY)
+  #   - US30 & NAS100: London-NY Overlap + New York (US cash hours)
+  #   - BTCUSD: 24h (all sessions, rollover-safe)
   maintenance_start: "23:45"      # Broker daily rollover maintenance start (America/New_York)
   maintenance_end: "01:05"        # Broker daily rollover maintenance end (America/New_York)
   rollover_blackout:
@@ -49,7 +51,7 @@ sessions:
     tz: "UTC"
   trading_sessions:
     enabled: true
-    allowed_sessions: ["LONDON", "LDN_NY_OVERLAP", "NEW_YORK"]
+    allowed_sessions: ["LONDON", "LDN_NY_OVERLAP"]
     london_start: "08:00"         # Europe/London (DST-aware)
     london_end: "16:30"
     ny_start: "08:00"             # America/New_York (DST-aware)
@@ -203,7 +205,7 @@ strategy:
   # Each symbol can set its own:
   #   - lots (per entry ticket)
   #   - batch_count (1..20 tickets fired simultaneously per M30 signal)
-  #   - use_session_filter (false = 24h; true = London + NY)
+  #   - use_session_filter + allowed_sessions (editable per-symbol dropdown in Web Journal)
   #   - sweep_lookback_bars, tp_rr, breakeven_rr
   symbols:
     XAUUSD:
@@ -213,12 +215,13 @@ strategy:
       target_usd: 25.0
       pip_size: 0.01
       max_spread: 0.65
-      use_session_filter: false
+      use_session_filter: true
+      allowed_sessions: ["ASIA", "LONDON", "LDN_NY_OVERLAP"]
       sweep_lookback_bars: 10
       tp_rr: 2.25
       breakeven_rr: 1.0
       validation_tier: VALIDATED
-      notes: "Exness M30 Validated (24h, H4=ON, LB=10, TP=2.25R, BE=1.0R; Train PF 1.39, +$5,745)"
+      notes: "Exness M30 Validated (Asia+London+Overlap, skips Post-London NY; H4=ON, LB=10, TP=2.25R, BE=1.0R)"
 
     EURUSD:
       aliases: ["EURUSDm", "EURUSD.a", "EURUSD.pro"]
@@ -228,11 +231,12 @@ strategy:
       pip_size: 0.0001
       max_spread: 0.00025
       use_session_filter: true
+      allowed_sessions: ["LONDON", "LDN_NY_OVERLAP"]
       sweep_lookback_bars: 12
       tp_rr: 1.75
       breakeven_rr: 0.0
       validation_tier: VALIDATED
-      notes: "Exness M30 Validated Run E (London+NY, H4=ON, LB=12, TP=1.75R; Train PF 1.60 | 2026 Fwd PF 1.36)"
+      notes: "Exness M30 Validated (London+Overlap, skips Asia & Post-London NY; H4=ON, LB=12, TP=1.75R)"
 
     AUDUSD:
       aliases: ["AUDUSDm", "AUDUSD.a", "AUDUSD.pro"]
@@ -242,11 +246,12 @@ strategy:
       pip_size: 0.0001
       max_spread: 0.00030
       use_session_filter: true
+      allowed_sessions: ["LONDON", "LDN_NY_OVERLAP"]
       sweep_lookback_bars: 12
       tp_rr: 1.75
       breakeven_rr: 0.0
       validation_tier: OPTIONAL
-      notes: "Optional Exness M30 Diversifier (London+NY, H4=ON, LB=12, TP=1.75R; Train PF 1.28)"
+      notes: "Optional Exness M30 Diversifier (London+Overlap, H4=ON, LB=12, TP=1.75R)"
 
     USDCAD:
       aliases: ["USDCADm", "USDCAD.a", "USDCAD.pro"]
@@ -256,11 +261,12 @@ strategy:
       pip_size: 0.0001
       max_spread: 0.00035
       use_session_filter: true
+      allowed_sessions: ["LONDON", "LDN_NY_OVERLAP"]
       sweep_lookback_bars: 12
       tp_rr: 1.75
       breakeven_rr: 0.0
       validation_tier: EXPERIMENTAL
-      notes: "Experimental FX major — run MT5 Strategy Tester before enabling on real capital"
+      notes: "Experimental FX major (London+Overlap) — run MT5 Strategy Tester before enabling on real capital"
 
     EURJPY:
       aliases: ["EURJPYm", "EURJPY.a", "EURJPY.pro"]
@@ -270,11 +276,12 @@ strategy:
       pip_size: 0.01
       max_spread: 0.04
       use_session_filter: true
+      allowed_sessions: ["LONDON", "LDN_NY_OVERLAP"]
       sweep_lookback_bars: 12
       tp_rr: 1.75
       breakeven_rr: 0.0
       validation_tier: EXPERIMENTAL
-      notes: "Experimental JPY cross — verify broker spread before enabling"
+      notes: "Experimental JPY cross (London+Overlap) — verify broker spread before enabling"
 
     US30:
       aliases: ["US30m", "US30Cash", "DJ30", "WS30"]
@@ -284,11 +291,12 @@ strategy:
       pip_size: 1.0
       max_spread: 5.0
       use_session_filter: true
+      allowed_sessions: ["LDN_NY_OVERLAP", "NEW_YORK"]
       sweep_lookback_bars: 10
       tp_rr: 2.0
       breakeven_rr: 1.0
       validation_tier: EXPERIMENTAL
-      notes: "Experimental US30 index — verify broker lot step in preflight first"
+      notes: "Experimental US30 index (Overlap+NY US cash hours) — verify broker lot step in preflight first"
 
     NAS100:
       aliases: ["USTECm", "USTEC", "NAS100m", "US100", "US100Cash"]
@@ -298,11 +306,12 @@ strategy:
       pip_size: 1.0
       max_spread: 4.0
       use_session_filter: true
+      allowed_sessions: ["LDN_NY_OVERLAP", "NEW_YORK"]
       sweep_lookback_bars: 10
       tp_rr: 2.0
       breakeven_rr: 1.0
       validation_tier: EXPERIMENTAL
-      notes: "Experimental Nasdaq index — verify broker lot step in preflight first"
+      notes: "Experimental Nasdaq index (Overlap+NY US cash hours) — verify broker lot step in preflight first"
 
     BTCUSD:
       aliases: ["BTCUSDm", "BTCUSD.a"]
@@ -312,11 +321,12 @@ strategy:
       pip_size: 1.0
       max_spread: 50.0
       use_session_filter: false
+      allowed_sessions: ["ASIA", "LONDON", "LDN_NY_OVERLAP", "NEW_YORK"]
       sweep_lookback_bars: 10
       tp_rr: 2.0
       breakeven_rr: 1.0
       validation_tier: EXPERIMENTAL
-      notes: "Experimental 24/7 crypto — high volatility, test in Shadow mode first"
+      notes: "Experimental 24/7 crypto (All Sessions) — high volatility, test in Shadow mode first"
 
     GBPUSD:
       aliases: ["GBPUSDm", "GBPUSD.a", "GBPUSD.pro"]
@@ -326,11 +336,12 @@ strategy:
       pip_size: 0.0001
       max_spread: 0.00030
       use_session_filter: true
+      allowed_sessions: ["LONDON", "LDN_NY_OVERLAP"]
       sweep_lookback_bars: 12
       tp_rr: 1.75
       breakeven_rr: 0.0
       validation_tier: RETIRED
-      notes: "RETIRED on Exness/Dukascopy M30 (-6.75R) — unchecked by default"
+      notes: "RETIRED on Exness/Dukascopy M30 (London+Overlap) — unchecked by default"
 
     USDJPY:
       aliases: ["USDJPYm", "USDJPY.a", "USDJPY.pro"]
@@ -340,11 +351,12 @@ strategy:
       pip_size: 0.01
       max_spread: 0.03
       use_session_filter: true
+      allowed_sessions: ["LONDON", "LDN_NY_OVERLAP"]
       sweep_lookback_bars: 12
       tp_rr: 1.75
       breakeven_rr: 0.0
       validation_tier: RETIRED
-      notes: "RETIRED on Exness M30 — unchecked by default"
+      notes: "RETIRED on Exness M30 (London+Overlap) — unchecked by default"
 
     GBPJPY:
       aliases: ["GBPJPYm", "GBPJPY.a", "GBPJPY.pro"]
@@ -354,11 +366,12 @@ strategy:
       pip_size: 0.01
       max_spread: 0.04
       use_session_filter: true
+      allowed_sessions: ["LONDON", "LDN_NY_OVERLAP"]
       sweep_lookback_bars: 12
       tp_rr: 1.75
       breakeven_rr: 0.0
       validation_tier: RETIRED
-      notes: "RETIRED on Dukascopy M30 (-4.76R) — unchecked by default"
+      notes: "RETIRED on Dukascopy M30 (London+Overlap) — unchecked by default"
 
     XAGUSD:
       aliases: ["XAGUSDm", "SILVER", "SILVERm"]
@@ -367,9 +380,10 @@ strategy:
       target_usd: 15.0
       pip_size: 0.001
       max_spread: 0.04
-      use_session_filter: false
+      use_session_filter: true
+      allowed_sessions: ["ASIA", "LONDON", "LDN_NY_OVERLAP"]
       sweep_lookback_bars: 10
       tp_rr: 2.0
       breakeven_rr: 1.0
       validation_tier: RETIRED
-      notes: "RETIRED on Exness M30 — unchecked by default"
+      notes: "RETIRED on Exness M30 (Asia+London+Overlap) — unchecked by default"

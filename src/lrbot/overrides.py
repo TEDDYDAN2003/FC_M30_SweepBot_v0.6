@@ -15,19 +15,31 @@ import json
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .broker import atomic_save_json
 from .config import RootConfig, SymbolProfile
+from .sessions import SessionName, normalize_allowed_sessions
 
 
 class SymbolOverride(BaseModel):
     lots: float | None = Field(default=None, gt=0.0, le=100.0)
     batch_count: int | None = Field(default=None, ge=1, le=20)
     use_session_filter: bool | None = None
+    allowed_sessions: list[SessionName] | None = None
     sweep_lookback_bars: int | None = Field(default=None, ge=3, le=60)
     tp_rr: float | None = Field(default=None, ge=0.5, le=10.0)
     breakeven_rr: float | None = Field(default=None, ge=0.0, le=5.0)
+
+    @field_validator("allowed_sessions")
+    @classmethod
+    def _check_ov_sessions(cls, v: list[SessionName] | None) -> list[SessionName] | None:
+        if v is None:
+            return None
+        norm = normalize_allowed_sessions(v)
+        if not norm:
+            raise ValueError("allowed_sessions must contain at least one valid session.")
+        return norm
 
 
 class JournalOverrides(BaseModel):
@@ -98,6 +110,8 @@ def apply_overrides(base_cfg: RootConfig, overrides: JournalOverrides) -> RootCo
             updates["batch_count"] = int(ov.batch_count)
         if ov.use_session_filter is not None:
             updates["use_session_filter"] = bool(ov.use_session_filter)
+        if ov.allowed_sessions is not None:
+            updates["allowed_sessions"] = list(ov.allowed_sessions)
         if ov.sweep_lookback_bars is not None:
             updates["sweep_lookback_bars"] = int(ov.sweep_lookback_bars)
         if ov.tp_rr is not None:

@@ -38,6 +38,12 @@ from .overrides import (
     load_effective_config,
     save_overrides,
 )
+from .sessions import (
+    SESSION_PRESETS,
+    preset_to_session_rule,
+    session_label_for,
+    session_preset_for,
+)
 from .strategy import htf_ema_bias
 from .terminal import run_preflight
 
@@ -458,11 +464,15 @@ class JournalService:
             eff = self.eff_cfg
             enabled_set = set(eff.strategy.enabled)
             sess_global = eff.sessions.evaluate_session(now_s, eff.run.market_close_timezone)
+            sess_advisory = eff.sessions.session_advisory(now_s, eff.run.market_close_timezone)
 
             symbol_rows: list[dict[str, Any]] = []
             for sk, prof in eff.strategy.symbols.items():
                 sym_strat = eff.strategy.for_symbol(sk)
-                sym_sess = eff.sessions_for_symbol(sk).evaluate_session(now_s, eff.run.market_close_timezone)
+                sym_sess_cfg = eff.sessions_for_symbol(sk)
+                sym_ts = sym_sess_cfg.trading_sessions
+                sym_sess = sym_sess_cfg.evaluate_session(now_s, eff.run.market_close_timezone)
+                base_ts = self.base_cfg.sessions_for_symbol(sk).trading_sessions
                 q = self._quotes.get(sk)
                 bias = self._bias_cache.get(sk, {"h1": "—", "h4": "—"})
                 symbol_rows.append(
@@ -475,8 +485,14 @@ class JournalService:
                         "lots": prof.lots,
                         "batch_count": prof.batch_count,
                         "total_batch_lots": round(prof.lots * prof.batch_count, 8),
-                        "use_session_filter": eff.sessions_for_symbol(sk).trading_sessions.enabled,
+                        "use_session_filter": sym_ts.enabled,
+                        "allowed_sessions": list(sym_ts.allowed_sessions),
+                        "session_preset": session_preset_for(sym_ts.enabled, sym_ts.allowed_sessions),
+                        "session_label": session_label_for(sym_ts.enabled, sym_ts.allowed_sessions),
+                        "default_session_preset": session_preset_for(base_ts.enabled, base_ts.allowed_sessions),
+                        "default_session_label": session_label_for(base_ts.enabled, base_ts.allowed_sessions),
                         "session_allowed_now": sym_sess.entry_allowed,
+                        "session_block_reason": sym_sess.block_reason,
                         "sweep_lookback_bars": sym_strat.sweep_reaction.sweep_lookback_bars,
                         "tp_rr": sym_strat.risk.tp_rr,
                         "breakeven_rr": sym_strat.risk.breakeven_rr,
@@ -526,6 +542,8 @@ class JournalService:
                     "entry_allowed": sess_global.entry_allowed,
                     "block_reason": sess_global.block_reason,
                 },
+                "session_advisory": sess_advisory,
+                "session_presets": [dict(p) for p in SESSION_PRESETS],
                 "mt5": {
                     "connected": self._mt5_connected,
                     "error": self._mt5_error,
@@ -564,10 +582,25 @@ class JournalService:
                     raise ValueError(f"Unknown symbol key: {sk}")
                 if not isinstance(row, dict):
                     continue
+                use_sf: bool | None = (
+                    bool(row["use_session_filter"])
+                    if row.get("use_session_filter") is not None
+                    else None
+                )
+                allowed_sess: list[Any] | None = (
+                    list(row["allowed_sessions"])
+                    if isinstance(row.get("allowed_sessions"), list) and row.get("allowed_sessions")
+                    else None
+                )
+                preset_raw = row.get("session_preset")
+                if isinstance(preset_raw, str) and preset_raw.strip() and preset_raw.strip().upper() != "CUSTOM":
+                    use_sf, allowed_sess = preset_to_session_rule(preset_raw)
+
                 sym_overrides[sk] = SymbolOverride(
                     lots=float(row["lots"]) if row.get("lots") is not None else None,
                     batch_count=int(row["batch_count"]) if row.get("batch_count") is not None else None,
-                    use_session_filter=bool(row["use_session_filter"]) if row.get("use_session_filter") is not None else None,
+                    use_session_filter=use_sf,
+                    allowed_sessions=allowed_sess,
                     sweep_lookback_bars=int(row["sweep_lookback_bars"]) if row.get("sweep_lookback_bars") is not None else None,
                     tp_rr=float(row["tp_rr"]) if row.get("tp_rr") is not None else None,
                     breakeven_rr=float(row["breakeven_rr"]) if row.get("breakeven_rr") is not None else None,

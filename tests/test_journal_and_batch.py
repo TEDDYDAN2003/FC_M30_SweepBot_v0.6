@@ -254,11 +254,25 @@ def test_per_symbol_m30_config_and_overrides(tmp_path: Path):
     assert xau_strat.sweep_reaction.sweep_lookback_bars == 10
     assert xau_strat.risk.tp_rr == 2.25
     assert xau_strat.risk.breakeven_rr == 1.0
-    assert cfg.sessions_for_symbol("XAUUSD").trading_sessions.enabled is False
+    assert cfg.sessions_for_symbol("XAUUSD").trading_sessions.enabled is True
+    assert cfg.sessions_for_symbol("XAUUSD").trading_sessions.allowed_sessions == [
+        "ASIA",
+        "LONDON",
+        "LDN_NY_OVERLAP",
+    ]
     assert eur_strat.sweep_reaction.sweep_lookback_bars == 12
     assert eur_strat.risk.tp_rr == 1.75
     assert eur_strat.risk.breakeven_rr == 0.0
     assert cfg.sessions_for_symbol("EURUSD").trading_sessions.enabled is True
+    assert cfg.sessions_for_symbol("EURUSD").trading_sessions.allowed_sessions == [
+        "LONDON",
+        "LDN_NY_OVERLAP",
+    ]
+    assert cfg.sessions_for_symbol("US30").trading_sessions.allowed_sessions == [
+        "LDN_NY_OVERLAP",
+        "NEW_YORK",
+    ]
+    assert cfg.sessions_for_symbol("BTCUSD").trading_sessions.enabled is False
 
     # Sibling overrides save/apply without touching YAML
     ov_path = tmp_path / "config.journal.overrides.json"
@@ -670,4 +684,115 @@ def test_preflight_and_armed_execution_work_on_both_demo_and_real_accounts(tmp_p
     # --- 6. Mid-session silent account swap STILL fails closed safely ---
     with pytest.raises(DemoSafetyError, match="MT5 account changed"):
         account_check(mt_real, "live", True, identity=(90012345, "Exness-MT5Trial8"))
+
+
+def test_per_symbol_session_dropdown_and_live_do_not_trade_advisory(tmp_path: Path):
+    import re
+    from lrbot.sessions import build_session_advisory
+
+    repo_cfg = Path(__file__).resolve().parents[1] / "config.yaml"
+    cfg = load_config(repo_cfg)
+    tz = cfg.run.market_close_timezone
+
+    # 1. Verify exact per-symbol session gating across all major windows (Wednesday 2026-06-10, BST/EDT)
+    ts_asia = datetime(2026, 6, 10, 3, 0, tzinfo=timezone.utc).timestamp()       # Asia
+    ts_london = datetime(2026, 6, 10, 9, 0, tzinfo=timezone.utc).timestamp()     # London
+    ts_overlap = datetime(2026, 6, 10, 14, 0, tzinfo=timezone.utc).timestamp()   # LDN-NY Overlap
+    ts_post_ldn = datetime(2026, 6, 10, 18, 0, tzinfo=timezone.utc).timestamp()  # Post-London NY afternoon
+    ts_rollover = datetime(2026, 6, 10, 22, 30, tzinfo=timezone.utc).timestamp() # Rollover blackout
+    ts_weekend = datetime(2026, 6, 13, 12, 0, tzinfo=timezone.utc).timestamp()   # Saturday
+
+    # Asia: XAUUSD allowed, EURUSD blocked, US30 blocked, BTCUSD allowed
+    assert cfg.sessions_for_symbol("XAUUSD").evaluate_session(ts_asia, tz).entry_allowed is True
+    assert cfg.sessions_for_symbol("EURUSD").evaluate_session(ts_asia, tz).entry_allowed is False
+    assert cfg.sessions_for_symbol("US30").evaluate_session(ts_asia, tz).entry_allowed is False
+    assert cfg.sessions_for_symbol("BTCUSD").evaluate_session(ts_asia, tz).entry_allowed is True
+
+    # London-NY Overlap: all active symbols allowed
+    assert cfg.sessions_for_symbol("XAUUSD").evaluate_session(ts_overlap, tz).entry_allowed is True
+    assert cfg.sessions_for_symbol("EURUSD").evaluate_session(ts_overlap, tz).entry_allowed is True
+    assert cfg.sessions_for_symbol("US30").evaluate_session(ts_overlap, tz).entry_allowed is True
+
+    # Post-London NY: XAUUSD & EURUSD BOTH blocked; US30 & BTCUSD allowed
+    assert cfg.sessions_for_symbol("XAUUSD").evaluate_session(ts_post_ldn, tz).entry_allowed is False
+    assert cfg.sessions_for_symbol("EURUSD").evaluate_session(ts_post_ldn, tz).entry_allowed is False
+    assert cfg.sessions_for_symbol("US30").evaluate_session(ts_post_ldn, tz).entry_allowed is True
+    assert cfg.sessions_for_symbol("BTCUSD").evaluate_session(ts_post_ldn, tz).entry_allowed is True
+
+    # Daily Rollover: ALL symbols blocked (including 24h BTCUSD)
+    assert cfg.sessions_for_symbol("XAUUSD").evaluate_session(ts_rollover, tz).entry_allowed is False
+    assert cfg.sessions_for_symbol("BTCUSD").evaluate_session(ts_rollover, tz).entry_allowed is False
+
+    # 2. Live Journal dropdown presets + save + reset round-trip
+    local_cfg = tmp_path / "config.live.local.yaml"
+    local_cfg.write_text(repo_cfg.read_text(encoding="utf-8"), encoding="utf-8")
+    svc = JournalService(local_cfg, mt5_module=None, auto_import_mt5=False)
+    try:
+        snap0 = svc.build_snapshot()
+        assert len(snap0["session_presets"]) >= 6
+        assert "session_advisory" in snap0
+        by_sym0 = {r["symbol_key"]: r for r in snap0["symbols"]}
+        assert by_sym0["XAUUSD"]["session_preset"] == "ASIA_LONDON_OVERLAP"
+        assert by_sym0["XAUUSD"]["default_session_preset"] == "ASIA_LONDON_OVERLAP"
+        assert by_sym0["EURUSD"]["session_preset"] == "LONDON_OVERLAP"
+        assert by_sym0["US30"]["session_preset"] == "OVERLAP_NY"
+        assert by_sym0["BTCUSD"]["session_preset"] == "ALL_24H"
+
+        # User changes EURUSD -> OVERLAP_ONLY and XAUUSD -> ALL_24H from dropdown
+        snap1 = svc.update_config(
+            {
+                "enabled_symbols": ["XAUUSD", "EURUSD"],
+                "symbols": {
+                    "XAUUSD": {"session_preset": "ALL_24H"},
+                    "EURUSD": {"session_preset": "OVERLAP_ONLY"},
+                },
+            }
+        )
+        by_sym1 = {r["symbol_key"]: r for r in snap1["symbols"]}
+        assert by_sym1["XAUUSD"]["session_preset"] == "ALL_24H"
+        assert by_sym1["XAUUSD"]["use_session_filter"] is False
+        assert by_sym1["XAUUSD"]["default_session_preset"] == "ASIA_LONDON_OVERLAP"
+        assert by_sym1["EURUSD"]["session_preset"] == "OVERLAP_ONLY"
+        assert by_sym1["EURUSD"]["allowed_sessions"] == ["LDN_NY_OVERLAP"]
+        assert by_sym1["EURUSD"]["default_session_preset"] == "LONDON_OVERLAP"
+
+        # Verify persisted effective config honors the dropdown change
+        assert svc.eff_cfg.sessions_for_symbol("EURUSD").evaluate_session(ts_london, tz).entry_allowed is False
+        assert svc.eff_cfg.sessions_for_symbol("EURUSD").evaluate_session(ts_overlap, tz).entry_allowed is True
+        assert svc.eff_cfg.sessions_for_symbol("XAUUSD").evaluate_session(ts_post_ldn, tz).entry_allowed is True
+
+        # Reset restores defaults
+        snap_reset = svc.reset_config()
+        by_reset = {r["symbol_key"]: r for r in snap_reset["symbols"]}
+        assert by_reset["XAUUSD"]["session_preset"] == "ASIA_LONDON_OVERLAP"
+        assert by_reset["EURUSD"]["session_preset"] == "LONDON_OVERLAP"
+    finally:
+        svc.shutdown()
+
+    # 3. Clear, plain-English live Do-Not-Trade warnings (no stats / PF / win-rate numbers!)
+    cases = [
+        (ts_weekend, "block", True, "Weekend"),
+        (ts_rollover, "block", True, "Rollover"),
+        (ts_post_ldn, "avoid", True, "Post-London NY"),
+        (ts_asia, "caution", False, "Do Not Trade FX"),
+        (ts_london, "good", False, "London"),
+        (ts_overlap, "prime", False, "Overlap"),
+    ]
+    for ts_val, exp_sev, exp_dnt, keyword in cases:
+        adv = cfg.sessions.session_advisory(ts_val, tz)
+        assert adv["severity"] == exp_sev
+        assert adv["is_do_not_trade"] is exp_dnt
+        text_all = f"{adv['headline']} {adv['message']}"
+        assert keyword.lower() in text_all.lower()
+        # Explicitly guarantee NO stats/PF/win-rate numbers clutter the advisory
+        assert not re.search(r"(PF|win\s*rate|\d+%|\+\d+R|-\d+R)", text_all, re.IGNORECASE)
+        assert len(adv["avoid_windows"]) == 3
+
+    # Quiet off-session gap check (06:30 UTC in winter = Pre-London gap? Wait: 07:30 UTC in winter GMT is between Asia 07:00 UTC and London 08:00 GMT)
+    ts_gap = datetime(2026, 1, 14, 7, 30, tzinfo=timezone.utc).timestamp()
+    adv_gap = build_session_advisory(ts_gap)
+    assert adv_gap["severity"] == "avoid"
+    assert adv_gap["is_do_not_trade"] is True
+    assert "Do Not Trade" in str(adv_gap["headline"])
+
 

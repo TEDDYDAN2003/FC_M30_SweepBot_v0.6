@@ -97,6 +97,38 @@
   }
   .banner.err { border-color: rgba(239,68,68,0.5); background: rgba(127,29,29,0.28); color: #fecaca; }
   .banner.warn { border-color: rgba(245,158,11,0.45); background: rgba(120,53,15,0.25); color: #fde68a; }
+  .banner.ok { border-color: rgba(34,197,94,0.42); background: rgba(20,83,45,0.22); color: #dcfce7; }
+  .advisory {
+    padding: 11px 14px; border-radius: 10px; margin-bottom: 12px;
+    border: 1px solid var(--border); background: var(--card);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .advisory.sev-block { border-color: rgba(239,68,68,0.65); background: rgba(127,29,29,0.30); }
+  .advisory.sev-avoid { border-color: rgba(245,158,11,0.65); background: rgba(120,53,15,0.30); }
+  .advisory.sev-caution { border-color: rgba(245,158,11,0.45); background: rgba(120,53,15,0.18); }
+  .advisory.sev-good, .advisory.sev-prime { border-color: rgba(34,197,94,0.42); background: rgba(20,83,45,0.20); }
+  .advisory-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .advisory-title { font-size: 13.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .advisory-msg { font-size: 12.2px; color: var(--text); opacity: 0.92; }
+  .advisory-avoid {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+    padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.09);
+    font-size: 11.5px; color: var(--muted);
+  }
+  .advisory-avoid strong { color: var(--text); font-weight: 600; }
+  .avoid-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; border-radius: 999px; font-size: 11px;
+    background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.22);
+    color: var(--text);
+  }
+  .sess-cell { display: inline-flex; align-items: center; gap: 6px; }
+  .sess-tag {
+    font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 4px;
+    text-transform: uppercase; letter-spacing: 0.3px;
+  }
+  .sess-tag.open { background: var(--green-bg); color: #86efac; }
+  .sess-tag.paused { background: rgba(148,163,184,0.14); color: var(--muted); }
   .hidden { display: none !important; }
 
   /* KPI Strip */
@@ -294,6 +326,16 @@
     <button class="btn sm" onclick="syncNow()">Retry Connect</button>
   </div>
 
+  <!-- Live Trading-Time & Do-Not-Trade Advisory (Simple, Clear, No Stats) -->
+  <div id="sessionAdvisory" class="advisory sev-good">
+    <div class="advisory-top">
+      <div class="advisory-title" id="advTitle">Checking current market session…</div>
+      <div class="mono muted" style="font-size:11.5px;" id="advClock"></div>
+    </div>
+    <div class="advisory-msg" id="advMsg">Live session warnings appear here automatically during rollover, post-London NY afternoon, quiet gaps, and Asia FX hours.</div>
+    <div class="advisory-avoid" id="advAvoidList"></div>
+  </div>
+
   <!-- KPI Strip -->
   <div class="kpi-grid">
     <div class="kpi">
@@ -397,7 +439,7 @@
               <th>Lots / Entry</th>
               <th>Batch Entries<br/><span style="font-weight:400;text-transform:none;">(per signal)</span></th>
               <th>Total Lots<br/><span style="font-weight:400;text-transform:none;">(per signal)</span></th>
-              <th>Session Gate</th>
+              <th>Sessions Included</th>
               <th>LB</th>
               <th>TP (R)</th>
               <th>BE (R)</th>
@@ -654,6 +696,8 @@ function hydrateDraftFromSnapshot(snap) {
       lots: Number(r.lots),
       batch_count: Number(r.batch_count),
       use_session_filter: Boolean(r.use_session_filter),
+      allowed_sessions: Array.isArray(r.allowed_sessions) ? [...r.allowed_sessions] : ['LONDON', 'LDN_NY_OVERLAP'],
+      session_preset: r.session_preset || 'LONDON_OVERLAP',
       sweep_lookback_bars: Number(r.sweep_lookback_bars),
       tp_rr: Number(r.tp_rr),
       breakeven_rr: Number(r.breakeven_rr),
@@ -741,8 +785,21 @@ function applyPreset(name) {
   showToast('Preset selected — click "Save & Apply to Bot" to persist.');
 }
 
+function onSessionPresetChange(sk, presetKey) {
+  if (!DRAFT_ROWS[sk]) return;
+  const presets = (SNAP && SNAP.session_presets) || [];
+  const found = presets.find(p => p.key === presetKey);
+  DRAFT_ROWS[sk].session_preset = presetKey;
+  if (found) {
+    DRAFT_ROWS[sk].use_session_filter = Boolean(found.use_session_filter);
+    DRAFT_ROWS[sk].allowed_sessions = Array.isArray(found.allowed_sessions) ? [...found.allowed_sessions] : [];
+  }
+  markDirty(true);
+}
+
 function renderSymbolTable(snap) {
   const tb = document.getElementById('symTbody');
+  const presets = snap.session_presets || [];
   const rowsHtml = snap.symbols.map(r => {
     const sk = r.symbol_key;
     const d = DRAFT_ROWS[sk] || r;
@@ -755,6 +812,20 @@ function renderSymbolTable(snap) {
       : `<span style="color:var(--dim);" title="Not yet matched in MT5">○</span>`;
     const totalLots = (Number(d.lots || 0) * Number(d.batch_count || 1)).toFixed(2);
     const trClass = (d.enabled ? 'row-checked ' : '') + (r.validation_tier === 'RETIRED' ? 'row-retired' : '');
+    const selectedPreset = d.session_preset || r.session_preset || 'LONDON_OVERLAP';
+    const defPreset = r.default_session_preset || '';
+    const hasSelected = presets.some(p => p.key === selectedPreset);
+    let optsHtml = presets.map(p => {
+      const isDef = p.key === defPreset;
+      const lbl = isDef ? `${p.label} (Default)` : p.label;
+      return `<option value="${esc(p.key)}" ${selectedPreset === p.key ? 'selected' : ''}>${esc(lbl)}</option>`;
+    }).join('');
+    if (!hasSelected) {
+      optsHtml = `<option value="${esc(selectedPreset)}" selected>${esc(r.session_label || 'Custom')}</option>` + optsHtml;
+    }
+    const sessTagHtml = r.session_allowed_now
+      ? `<span class="sess-tag open" title="Session window currently open">OPEN</span>`
+      : `<span class="sess-tag paused" title="Outside this symbol's allowed sessions right now">PAUSED</span>`;
 
     return `<tr id="row_${esc(sk)}" class="${trClass}">
       <td style="text-align:center;">
@@ -780,10 +851,12 @@ function renderSymbolTable(snap) {
       </td>
       <td class="mono" style="color:var(--accent);font-weight:700;" id="tot_${esc(sk)}">${totalLots} lots</td>
       <td>
-        <select onchange="onRowEdit('${esc(sk)}','use_session_filter',this.value==='true')">
-          <option value="false" ${!d.use_session_filter ? 'selected' : ''}>24h (Rollover Safe)</option>
-          <option value="true" ${d.use_session_filter ? 'selected' : ''}>London + NY</option>
-        </select>
+        <div class="sess-cell">
+          <select onchange="onSessionPresetChange('${esc(sk)}', this.value)" title="Choose which trading sessions to include for ${esc(sk)}">
+            ${optsHtml}
+          </select>
+          <span id="stag_${esc(sk)}">${sessTagHtml}</span>
+        </div>
       </td>
       <td>
         <input type="number" class="narrow" step="1" min="3" max="60" value="${Number(d.sweep_lookback_bars)}"
@@ -814,6 +887,12 @@ function updateLiveQuotesOnly(snap) {
     const bEl = document.getElementById('b_' + r.symbol_key);
     if (bEl) {
       bEl.innerHTML = `<span class="badge b-${esc(r.h1_bias)}">H1:${esc(r.h1_bias)}</span> <span class="badge b-${esc(r.h4_bias)}">H4:${esc(r.h4_bias)}</span>`;
+    }
+    const stEl = document.getElementById('stag_' + r.symbol_key);
+    if (stEl) {
+      stEl.innerHTML = r.session_allowed_now
+        ? `<span class="sess-tag open" title="Session window currently open">OPEN</span>`
+        : `<span class="sess-tag paused" title="Outside this symbol's allowed sessions right now">PAUSED</span>`;
     }
   }
 }
@@ -1011,6 +1090,42 @@ function renderOpenAndCompanion(snap) {
   document.getElementById('lastPollTxt').textContent = snap.last_poll_utc ? `Last MT5 poll: ${snap.last_poll_utc}` : '';
 }
 
+function fmtLocalHM(epochS) {
+  if (!epochS) return '—';
+  return new Date(Number(epochS) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
+function renderSessionAdvisory(snap) {
+  const adv = snap.session_advisory || {};
+  const sev = adv.severity || 'good';
+  const sp = document.getElementById('sessPill');
+  const pillCls = sev === 'block' ? 'pill err' : (sev === 'avoid' || sev === 'caution' ? 'pill warn' : 'pill ok');
+  sp.className = pillCls;
+  const label = adv.active_label || (snap.session_now && snap.session_now.active_session) || 'OFF';
+  const pillStatus = adv.is_do_not_trade ? 'DO NOT TRADE' : (sev === 'caution' ? 'GOLD OK · NO FX' : 'OPEN');
+  document.getElementById('sessPillTxt').textContent = `${label} · ${pillStatus}`;
+
+  const box = document.getElementById('sessionAdvisory');
+  box.className = `advisory sev-${sev}`;
+  const icon = sev === 'block' ? '⛔' : (sev === 'avoid' ? '⚠️' : (sev === 'caution' ? '🟡' : '🟢'));
+  document.getElementById('advTitle').textContent = `${icon} ${adv.headline || 'Session Status'}`;
+  document.getElementById('advMsg').textContent = adv.message || '';
+
+  const now = new Date();
+  const localStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  const utcStr = now.toISOString().slice(11, 16);
+  const tzName = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
+  document.getElementById('advClock').textContent = `Now: ${localStr} (${tzName}) · ${utcStr} UTC`;
+
+  const avoidEl = document.getElementById('advAvoidList');
+  const wins = adv.avoid_windows || [];
+  const chips = wins.map(w =>
+    `<span class="avoid-chip"><strong>${esc(w.label)}:</strong> <span class="mono">${fmtLocalHM(w.start_epoch_s)}–${fmtLocalHM(w.end_epoch_s)}</span></span>`
+  );
+  chips.push(`<span class="avoid-chip"><strong>Quiet Gaps:</strong> Pre-London &amp; Late US</span>`);
+  avoidEl.innerHTML = `<span style="font-weight:700;color:var(--text);">When Not to Trade (Your Local Time):</span> ${chips.join(' ')}`;
+}
+
 function renderSnapshot(snap, forceForm = false) {
   SNAP = snap;
   document.getElementById('verTag').textContent = 'v' + snap.version;
@@ -1041,11 +1156,8 @@ function renderSnapshot(snap, forceForm = false) {
     document.getElementById('kpiFloat').textContent = 'Connect MT5 (DEMO or REAL) to stream balance';
   }
 
-  // Session Pill
-  const s = snap.session_now;
-  const sp = document.getElementById('sessPill');
-  sp.className = s.entry_allowed ? 'pill info' : 'pill warn';
-  document.getElementById('sessPillTxt').textContent = `FX Session: ${s.active_session || 'OFF'} · XAU: 24h`;
+  // Session Pill & Live Do-Not-Trade Advisory Banner
+  renderSessionAdvisory(snap);
 
   // Bot Pill & Buttons
   const b = snap.bot;
@@ -1257,7 +1369,7 @@ async function runPreflight() {
       <td class="mono">${l.lots} × ${l.batch_count} = <strong>${l.total_batch_lots}</strong></td>
       <td><span class="badge b-${esc(l.h1_ema_bias)}">H1:${esc(l.h1_ema_bias)}</span> <span class="badge b-${esc(l.h4_ema_bias)}">H4:${esc(l.h4_ema_bias)}</span></td>
       <td class="mono">${l.spread ?? '—'}</td>
-      <td class="mono">${l.use_session_filter ? 'LDN+NY' : '24h'} (${l.session_allowed ? 'OPEN' : 'WAIT'})</td>
+      <td class="mono">${esc(l.session_label || (l.use_session_filter ? 'Filtered' : '24h'))} (${l.session_allowed ? 'OPEN' : 'WAIT'})</td>
       <td class="mono">LB=${l.sweep_lookback_bars} TP=${l.tp_rr}R BE=${l.breakeven_rr}R</td>
       <td class="mono">${l.sample_batch_risk_usd != null ? '$' + l.sample_batch_risk_usd : (l.sample_plan_blocked || '—')}</td>
     </tr>`).join('');

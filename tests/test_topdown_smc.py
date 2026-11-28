@@ -45,9 +45,17 @@ def test_topdown_dst_sessions_and_session_liquidity():
     s_ov = scfg.evaluate_session(_utc_epoch(2026, 1, 14, 14, 30), "Etc/GMT-2")
     assert s_ov.active_session == "LDN_NY_OVERLAP" and s_ov.is_overlap and s_ov.entry_allowed
 
-    # 18:30 UTC -> NEW_YORK only (18:30 London closed, 13:30 NY open -> allowed!)
+    # 18:30 UTC -> NEW_YORK only (18:30 London closed, 13:30 NY open -> blocked by safer default, allowed when NEW_YORK explicitly included!)
     s_ny = scfg.evaluate_session(_utc_epoch(2026, 1, 14, 18, 30), "Etc/GMT-2")
-    assert s_ny.active_session == "NEW_YORK" and s_ny.entry_allowed
+    assert s_ny.active_session == "NEW_YORK" and not s_ny.entry_allowed
+    scfg_with_ny = scfg.model_copy(
+        update={
+            "trading_sessions": scfg.trading_sessions.model_copy(
+                update={"allowed_sessions": ["LONDON", "LDN_NY_OVERLAP", "NEW_YORK"]}
+            )
+        }
+    )
+    assert scfg_with_ny.evaluate_session(_utc_epoch(2026, 1, 14, 18, 30), "Etc/GMT-2").entry_allowed
 
     # Summer DST (June 10, 2026: London = BST UTC+1, NY = EDT UTC-4)
     # 07:15 UTC -> 08:15 London (DST open!)
