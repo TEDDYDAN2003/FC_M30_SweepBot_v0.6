@@ -3,7 +3,7 @@
     One-time Windows setup for FC M30 Sweep Bot & Local Web Journal (v0.6.0).
 .DESCRIPTION
     Creates a local Python virtual environment (.venv), installs dependencies + MetaTrader5,
-    prepares config.demo.local.yaml (set to run.mode: demo for your Exness DEMO account),
+    prepares config.live.local.yaml (run.mode: live — works seamlessly on BOTH DEMO and REAL MT5 accounts),
     validates configuration, and runs the test suite.
 #>
 [CmdletBinding()]
@@ -14,7 +14,7 @@ param(
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
-Write-Host "=== FC M30 Sweep Bot v0.6.0 — Windows Setup ===" -ForegroundColor Cyan
+Write-Host "=== FC M30 Sweep Bot v0.6.0 — Windows Setup (DEMO & REAL Ready) ===" -ForegroundColor Cyan
 
 # Locate Python 3.11+
 $pyCmd = $null
@@ -50,18 +50,18 @@ Write-Host "Upgrading pip and installing fc-line-reaction-bot + MetaTrader5 + py
 & $venvPy -m pip install --upgrade pip
 & $venvPy -m pip install -e ".[live,test]"
 
-# Create config.demo.local.yaml from config.yaml if missing
-$demoCfg = Join-Path $PSScriptRoot "config.demo.local.yaml"
-if (-not (Test-Path $demoCfg)) {
-    Write-Host "Creating config.demo.local.yaml (run.mode: demo) ..." -ForegroundColor Yellow
+# Create config.live.local.yaml from config.yaml if missing (supports BOTH DEMO and REAL accounts)
+$liveCfg = Join-Path $PSScriptRoot "config.live.local.yaml"
+if (-not (Test-Path $liveCfg)) {
+    Write-Host "Creating config.live.local.yaml (run.mode: live — DEMO & REAL enabled) ..." -ForegroundColor Yellow
     $raw = Get-Content (Join-Path $PSScriptRoot "config.yaml") -Raw -Encoding UTF8
-    $updated = $raw -replace "(?m)^(\s*mode:\s*)paper\b", '${1}demo'
-    Set-Content -Path $demoCfg -Value $updated -Encoding UTF8
+    $updated = $raw -replace "(?m)^(\s*mode:\s*)paper\b", '${1}live'
+    Set-Content -Path $liveCfg -Value $updated -Encoding UTF8
 }
 
-Write-Host "Validating config.yaml and config.demo.local.yaml ..." -ForegroundColor Yellow
+Write-Host "Validating config.yaml and config.live.local.yaml ..." -ForegroundColor Yellow
 & $venvPy -m lrbot.cli validate-config --config config.yaml
-& $venvPy -m lrbot.cli validate-config --config config.demo.local.yaml
+& $venvPy -m lrbot.cli validate-config --config config.live.local.yaml
 
 if (-not $SkipTests) {
     Write-Host "Running automated unit & integration tests ..." -ForegroundColor Yellow
@@ -71,7 +71,8 @@ if (-not $SkipTests) {
 Write-Host ""
 Write-Host "Setup complete!" -ForegroundColor Green
 Write-Host "Next steps:" -ForegroundColor Cyan
-Write-Host "  1. Open MetaTrader 5 logged into your Exness DEMO account (USD Hedging) with Algo Trading ON."
-Write-Host "  2. Run .\Start-Journal.ps1  (or double-click Start-Journal.cmd) -> opens http://127.0.0.1:8765/"
-Write-Host "  3. Select symbols, lot size, and batch entries (e.g. 5) in the checklist table and click Save & Apply."
-Write-Host "  4. Run .\Start-Bot.ps1 -Mode Preflight, then -Mode Paper, then -Mode Demo (or use .\Start-All.ps1)."
+Write-Host "  1. Open MetaTrader 5 logged into your Exness DEMO or REAL account with Algo Trading ON."
+Write-Host "  2. Run .\Start-Bot.ps1 -Mode Preflight  -> verifies connected account (DEMO or REAL) & symbols."
+Write-Host "  3. Run .\Start-Journal.ps1  (or double-click Start-Journal.cmd) -> opens http://127.0.0.1:8765/"
+Write-Host "  4. Select symbols, lot size, and batch entries (e.g. 5) in the checklist table and click Save & Apply."
+Write-Host "  5. Run .\Start-Bot.ps1 -Mode Paper, then -Mode Live (or launch both via .\Start-All.ps1 -BotMode Live)."

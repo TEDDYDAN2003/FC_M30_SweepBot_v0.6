@@ -556,3 +556,118 @@ def test_hot_reload_and_unchecked_open_position_stays_owned(tmp_path: Path):
         sleep_fn=_sleep,
     )
     assert any(ev.get("event") == "config_hot_reloaded" and ev.get("enabled") == ["XAUUSD"] for ev in events)
+
+
+def test_preflight_and_armed_execution_work_on_both_demo_and_real_accounts(tmp_path: Path):
+    from lrbot.broker import DemoSafetyError, account_check
+    from lrbot.terminal import run_preflight
+
+    repo_cfg = Path(__file__).resolve().parents[1] / "config.yaml"
+    live_cfg = load_config(repo_cfg).model_copy(deep=True)
+    live_cfg.run.mode = "live"
+    live_cfg.sessions.maintenance_start = None
+    live_cfg.sessions.maintenance_end = None
+    live_cfg.sessions.rollover_blackout = None
+    live_cfg.strategy.symbols["XAUUSD"].lots = 0.02
+    live_cfg.strategy.symbols["XAUUSD"].batch_count = 3
+
+    now_s = float(int(datetime(2026, 6, 10, 14, 0, tzinfo=timezone.utc).timestamp()))
+
+    # --- 1. DEMO account preflight & execution ---
+    mt_demo = RichMockMT5()
+    mt_demo._ticks["XAUUSDm"] = SimpleNamespace(bid=3250.00, ask=3250.20, time_msc=int(now_s * 1000))
+    mt_demo._ticks["EURUSDm"] = SimpleNamespace(bid=1.10500, ask=1.10510, time_msc=int(now_s * 1000))
+
+    pf_demo = run_preflight(mt_demo, live_cfg, selected_symbols=["XAUUSD", "EURUSD"], now_fn=lambda: now_s)
+    assert pf_demo["status"] == "ok"
+    assert pf_demo["account"]["account_type"] == "DEMO"
+    assert pf_demo["account"]["is_demo"] is True
+    assert pf_demo["account"]["is_real"] is False
+    assert pf_demo["account"]["ready_to_trade"] is True
+    assert pf_demo["can_execute_live"] is True
+    assert pf_demo["warnings"] == []
+
+    # --- 2. REAL account preflight (Exness-MT5Real14, Hedging) ---
+    mt_real = RichMockMT5()
+    mt_real._acct = SimpleNamespace(
+        login=77889900,
+        server="Exness-MT5Real14",
+        name="Exness Real Live",
+        company="Exness Technologies Ltd",
+        currency="USD",
+        balance=5000.0,
+        equity=5025.0,
+        profit=25.0,
+        margin=50.0,
+        margin_free=4975.0,
+        leverage=500,
+        trade_mode=mt_real.ACCOUNT_TRADE_MODE_REAL,
+        margin_mode=mt_real.ACCOUNT_MARGIN_MODE_RETAIL_HEDGING,
+        trade_allowed=True,
+        trade_expert=True,
+    )
+    mt_real._ticks["XAUUSDm"] = SimpleNamespace(bid=3250.00, ask=3250.20, time_msc=int(now_s * 1000))
+    mt_real._ticks["EURUSDm"] = SimpleNamespace(bid=1.10500, ask=1.10510, time_msc=int(now_s * 1000))
+
+    pf_real = run_preflight(mt_real, live_cfg, selected_symbols=["XAUUSD", "EURUSD"], now_fn=lambda: now_s)
+    assert pf_real["status"] == "ok"
+    assert pf_real["account"]["account_type"] == "REAL"
+    assert pf_real["account"]["is_real"] is True
+    assert pf_real["account"]["is_demo"] is False
+    assert pf_real["account"]["ready_to_trade"] is True
+    assert pf_real["can_execute_live"] is True
+    assert pf_real["warnings"] == []
+
+    # --- 3. Armed 3-ticket batch execution on REAL account works without hesitation ---
+    resolved_real = resolve_symbols(mt_real, live_cfg, ["XAUUSD"])
+    desk_real = Desk(mt_real, live_cfg, resolved_real, (77889900, "Exness-MT5Real14"), tmp_path / "rt_real", armed=True)
+    assert desk_real.is_real_account is True
+    assert desk_real.log_path.name == "real.jsonl"
+    assert desk_real.state_path.name == "state_real.json"
+
+    decision = StrategyDecision(
+        action="ENTER",
+        side=1,
+        zone="SWEEP_EMA",
+        timing_branch="m30_sweep_close",
+        reason="sweep_buy_confirmed",
+        touch_extreme=3244.00,
+        ema_fast_live=3249.50,
+        ema_slow_live=3247.00,
+        atr=5.0,
+        sweep_level=3245.50,
+        session="LDN_NY_OVERLAP",
+    )
+    plan = desk_real.execute_entry("XAUUSDm", "M30", decision, int(now_s), now_s, [])
+    assert plan is not None
+    assert len(mt_real.sent_requests) == 3
+    assert len(mt_real.positions) == 3
+
+    # --- 4. REAL Netting account STILL passes preflight cleanly (non-blocking warning only) ---
+    mt_real._acct.margin_mode = mt_real.ACCOUNT_MARGIN_MODE_RETAIL_NETTING
+    pf_net = run_preflight(mt_real, live_cfg, selected_symbols=["XAUUSD"], now_fn=lambda: now_s)
+    assert pf_net["status"] == "ok"
+    assert pf_net["account"]["margin_mode"] == "NETTING"
+    assert any("NETTING" in w for w in pf_net["warnings"])
+
+    # --- 5. JournalService connects cleanly to REAL account and reports REAL badge ---
+    local_cfg = tmp_path / "config.live.local.yaml"
+    local_cfg.write_text(
+        repo_cfg.read_text(encoding="utf-8").replace("mode: paper", "mode: live", 1),
+        encoding="utf-8",
+    )
+    svc = JournalService(local_cfg, mt5_module=mt_real, auto_import_mt5=False)
+    try:
+        svc.poll_once(force_bias=True)
+        snap = svc.build_snapshot()
+        assert snap["mt5"]["connected"] is True
+        assert snap["mt5"]["account"]["account_type"] == "REAL"
+        assert snap["mt5"]["account"]["is_real"] is True
+        assert snap["mt5"]["account"]["login"] == 77889900
+    finally:
+        svc.shutdown()
+
+    # --- 6. Mid-session silent account swap STILL fails closed safely ---
+    with pytest.raises(DemoSafetyError, match="MT5 account changed"):
+        account_check(mt_real, "live", True, identity=(90012345, "Exness-MT5Trial8"))
+

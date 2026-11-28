@@ -38,20 +38,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_val = sub.add_parser("validate-config", help="Validate YAML config + journal overrides without touching MT5")
     p_val.add_argument("--config", default="config.yaml")
 
-    p_pre = sub.add_parser("preflight", help="Read-only MT5 inspection (no orders sent)")
+    p_pre = sub.add_parser("preflight", help="Read-only MT5 inspection for DEMO or REAL accounts (no orders sent)")
     p_pre.add_argument("--config", default="config.yaml")
     p_pre.add_argument("--symbols", nargs="+", help="Optional subset of configured symbol keys")
     p_pre.add_argument("--timeframes", nargs="+", choices=ALLOWED_PARENT_TFS)
 
-    p_run = sub.add_parser("run", help="Start M30 Sweep scanner (paper observer unless --arm-demo)")
+    p_run = sub.add_parser("run", help="Start M30 Sweep scanner (paper observer unless --arm / --arm-live / --arm-demo)")
     p_run.add_argument("--config", default="config.yaml")
     p_run.add_argument("--symbols", nargs="+", help="Optional subset of configured symbol keys")
     p_run.add_argument("--timeframes", nargs="+", choices=ALLOWED_PARENT_TFS)
     p_run.add_argument(
+        "--arm",
+        "--arm-live",
         "--arm-demo",
         dest="armed",
         action="store_true",
-        help="Enable live order execution on a verified USD hedging DEMO account (requires run.mode: demo)",
+        help="Enable live order execution on the connected MT5 account (DEMO or REAL — auto-detected; requires run.mode: live/demo/real)",
     )
     p_run.add_argument("--poll-seconds", type=float, default=1.5)
     p_run.add_argument("--fast-poll-seconds", type=float, default=0.5)

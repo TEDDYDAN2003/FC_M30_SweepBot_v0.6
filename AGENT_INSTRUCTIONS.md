@@ -10,10 +10,10 @@
 |---|---|
 | `src/lrbot/` | Python MT5 M30 Sweep-Reaction bot (`v0.6.0`), batch execution desk (`1..20` entries/signal), atomic overrides hot-reloader, real-time SQLite MT5 journal engine, and loopback web server (`127.0.0.1:8765`). |
 | `src/lrbot/ui/journal.html` | 100% offline dark-theme Web Journal & Control Desk UI (table-like multi-symbol checklist, lot size & batch count controls, live MT5 quotes & H1/H4 bias, open positions, real-time closed batches/tickets ledger, inline SVG equity curve, PowerShell command helper). |
-| `config.yaml` | Safe baseline configuration (`run.mode: paper`, zero orders sent) preloaded with Exness-validated M30 per-symbol presets (`XAUUSD` + `EURUSD` enabled, `AUDUSD` optional, plus experimental & retired symbols cleanly tagged). |
-| `Install-Windows.ps1` | One-time Windows installer: creates `.venv`, installs dependencies + `MetaTrader5` + `pytest`, generates `config.demo.local.yaml` (`run.mode: demo`), validates configs, and runs the test suite. |
+| `config.yaml` | Safe baseline configuration (`run.mode: paper`, zero orders sent; `allow_real_accounts: true`, `require_usd_hedging_demo: false`) preloaded with Exness-validated M30 per-symbol presets (`XAUUSD` + `EURUSD` enabled, `AUDUSD` optional, plus experimental & retired symbols cleanly tagged). |
+| `Install-Windows.ps1` | One-time Windows installer: creates `.venv`, installs dependencies + `MetaTrader5` + `pytest`, generates `config.live.local.yaml` (`run.mode: live` — works seamlessly on **BOTH DEMO and REAL** MT5 accounts), validates configs, and runs the test suite. |
 | `Start-Journal.ps1` / `Start-Journal.cmd` | Launches the Local Web Journal at **`http://127.0.0.1:8765/`** and opens it in the browser. |
-| `Start-Bot.ps1` | PowerShell companion launcher for `Preflight`, `Paper` (shadow), or `Demo` (armed MT5 DEMO). Automatically loads and live-hot-reloads settings saved in `http://127.0.0.1:8765/`. |
+| `Start-Bot.ps1` | PowerShell companion launcher for `Preflight`, `Paper` (shadow), or `Live` (armed execution on whichever MT5 account — **DEMO or REAL** — is connected; `Demo`/`Real` aliases also work). Automatically loads and live-hot-reloads settings saved in `http://127.0.0.1:8765/`. |
 | `Start-All.ps1` | Launches the Local Web Journal in a dedicated PowerShell window AND runs the bot in the current PowerShell window together. |
 | `mt5_tester/FC_SweepLineReaction_Tester.mq5` | Standalone MT5 Strategy Tester EA (`v1.00`, `InpServerUtcMode = 0` for Exness `UTC+0`, pure MQL5 Wilder RMA). |
 | `mt5_tester/FC_Exness_*_M30_v1.0.set` | Validated Exness MT5 Strategy Tester `.set` presets (`XAUUSDm`, `EURUSDm`, optional `AUDUSDm`, plus baseline `v0.5.set`). |
@@ -43,8 +43,8 @@ Execute these steps in order from PowerShell inside the unzipped bundle folder:
 
 ### Step 1 — Verify Prerequisites
 1. Confirm **Python 3.11 or 3.12** (64-bit) is installed (`py -3 --version` or `python --version`).
-2. Confirm **MetaTrader 5** is open on Windows and logged into an **Exness USD Hedging DEMO account**:
-   - **Hedging mode is required** if the user sets `batch_count > 1` (e.g., 5 entries per signal), because Netting accounts merge multiple market orders into a single net position.
+2. Confirm **MetaTrader 5** is open on Windows and logged into your **Exness DEMO or REAL account** (both are auto-detected and supported seamlessly with zero config changes):
+   - **Hedging mode** is recommended when using `batch_count > 1` (e.g., 5 independent tickets per signal). On a Netting account, the bot still runs without blocking (preflight displays an informational warning that broker netting combines legs into a single position).
    - Enable **Algo Trading** in MT5 toolbar (green play icon) and ensure `Tools -> Options -> Expert Advisors -> Allow algorithmic trading` is checked.
    - Ensure the broker symbols (`XAUUSDm`, `EURUSDm`, `AUDUSDm`, etc.) are visible in MT5 **Market Watch**.
 
@@ -55,21 +55,21 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 ```
 What this does automatically:
 - Creates `.venv` and installs `fc-line-reaction-bot` in editable mode along with `MetaTrader5` and `pytest`.
-- Creates `config.demo.local.yaml` with `run.mode: demo` (leaving `config.yaml` untouched as a safe paper template).
+- Creates `config.live.local.yaml` with `run.mode: live`, `safety.allow_real_accounts: true`, and `safety.require_usd_hedging_demo: false` (so it runs smoothly on **BOTH DEMO and REAL** accounts without hesitation, while leaving `config.yaml` untouched as a safe paper template).
 - Validates both configs and runs the full `pytest` suite. Confirm **all tests pass** before continuing.
 
-> If MT5 is installed in a non-default folder or multiple terminals are installed, edit `mt5.terminal_path` in `config.demo.local.yaml` to point to the exact `terminal64.exe` path (e.g., `C:\Program Files\MetaTrader 5 EXNESS\terminal64.exe`).
+> If MT5 is installed in a non-default folder or multiple terminals are installed, edit `mt5.terminal_path` in `config.live.local.yaml` to point to the exact `terminal64.exe` path (e.g., `C:\Program Files\MetaTrader 5 EXNESS\terminal64.exe`).
 
-### Step 3 — Run Read-Only MT5 Preflight (Zero Orders Sent)
+### Step 3 — Run Read-Only MT5 Preflight (Checks DEMO or REAL Account — Zero Orders Sent)
 ```powershell
 .\Start-Bot.ps1 -Mode Preflight
 ```
 Verify the JSON output shows:
 - `"status": "ok"`
-- Correct MT5 DEMO `login`, `server`, `currency: "USD"`, `"trade_expert": true`
+- `"account.account_type"`: **`"DEMO"`** or **`"REAL"`** (auto-detected) along with `login`, `server`, `currency`, `margin_mode`, `balance`, `equity`, `"ready_to_trade": true`, and `"can_execute_live": true`
 - Every checked symbol resolved cleanly to its Exness broker name (e.g. `XAUUSDm`, `EURUSDm`) with fresh Bid/Ask quotes, valid lot steps, and live `H1`/`H4` EMA bias.
 
-If a broker symbol fails to match (e.g. broker uses a custom suffix like `XAUUSDc`), set `strategy.symbols.<KEY>.broker_symbol` explicitly in `config.demo.local.yaml` and re-run Preflight.
+If a broker symbol fails to match (e.g. broker uses a custom suffix like `XAUUSDc`), set `strategy.symbols.<KEY>.broker_symbol` explicitly in `config.live.local.yaml` and re-run Preflight.
 
 ### Step 4 — Start the Local Web Journal (`http://127.0.0.1:8765/`)
 ```powershell
@@ -77,32 +77,36 @@ If a broker symbol fails to match (e.g. broker uses a custom suffix like `XAUUSD
 ```
 (Or double-click `Start-Journal.cmd`.)
 Verify:
-1. `http://127.0.0.1:8765/` loads in the browser and shows the green pill **`MT5 DEMO #<login> · <server> (HEDGING)`**.
+1. `http://127.0.0.1:8765/` loads in the browser and shows the live status pill:
+   - Green pill **`MT5 DEMO #<login> · <server>`** when connected to DEMO
+   - Purple pill **`MT5 REAL #<login> · <server>`** when connected to REAL
+   - Runtime state (`state_demo.json`/`demo.jsonl` vs `state_real.json`/`real.jsonl`) and SQLite journal (`data/journal/<login>_<hash>/journal.sqlite3`) are automatically isolated per account so switching MT5 between DEMO and REAL never mixes trade histories!
 2. Open **Tab 1: Symbol Checklist & Batch Sizing**:
    - Check/uncheck any symbols to trade.
    - Set **Lots / Entry** (e.g., `0.02`) and **Batch Entries / Signal** (`1` to `20`, e.g., `5` entries per signal) per symbol or via the **Quick Batch Apply** bar at the top.
    - Verify **Max Total Positions** is `>=` the sum of batch counts across checked symbols (the UI automatically warns you and offers a 1-click button if it's too low).
-   - Click **Save & Apply to Bot**. This writes atomically to `config.journal.overrides.json` without modifying `config.demo.local.yaml`.
+   - Click **Save & Apply to Bot**. This writes atomically to `config.journal.overrides.json` without modifying `config.live.local.yaml`.
 
-### Step 5 — Run the Bot Alongside the Web Journal
-Choose either workflow (both work identically and read the exact same `config.journal.overrides.json`):
+### Step 5 — Run the Bot Alongside the Web Journal (DEMO or REAL)
+Choose either workflow (both work identically on DEMO and REAL and read the exact same `config.journal.overrides.json`):
 
 - **Option A — Two PowerShell windows (recommended for visibility):**
   ```powershell
   # Window 1: Local Web Journal (http://127.0.0.1:8765/)
   .\Start-Journal.ps1
 
-  # Window 2: First test in Paper Shadow mode (zero orders), then Armed DEMO:
+  # Window 2: Optional Paper Shadow check first, then Armed Live (DEMO or REAL auto-detected):
   .\Start-Bot.ps1 -Mode Paper
-  # When ready for live MT5 DEMO execution:
-  .\Start-Bot.ps1 -Mode Demo
+  # Armed execution on connected DEMO or REAL MT5 account:
+  .\Start-Bot.ps1 -Mode Live
   ```
 - **Option B — One-command dual launch:**
   ```powershell
-  .\Start-All.ps1 -BotMode Paper   # or -BotMode Demo
+  .\Start-All.ps1 -BotMode Paper   # Shadow observer
+  .\Start-All.ps1 -BotMode Live    # Armed execution (DEMO or REAL)
   ```
 - **Option C — Start/Stop directly inside `http://127.0.0.1:8765/`:**
-  - Click **Start Paper** or **Start Armed DEMO** in the top bar (live stdout streams in Tab 3's console panel).
+  - Click **Start Paper** or **Start Armed (DEMO / REAL)** in the top bar (live stdout streams in Tab 3's console panel).
 
 ---
 
@@ -138,11 +142,11 @@ Choose either workflow (both work identically and read the exact same `config.jo
 Before handing off the running system to the user, verify every box:
 
 - [ ] `.\Install-Windows.ps1` completed with `0` failed tests.
-- [ ] `.\Start-Bot.ps1 -Mode Preflight` returned `"status": "ok"` on the user's Exness USD **Hedging** DEMO account with `"trade_expert": true`.
-- [ ] `http://127.0.0.1:8765/` opens and displays live MT5 account equity, green broker symbol match dots (`●`), and live Bid/Ask spreads.
+- [ ] `.\Start-Bot.ps1 -Mode Preflight` returned `"status": "ok"`, detected the connected account (`DEMO` or `REAL`) accurately, and reported `"ready_to_trade": true` and `"can_execute_live": true`.
+- [ ] `http://127.0.0.1:8765/` opens and displays live MT5 account type (`DEMO` or `REAL`), equity, green broker symbol match dots (`●`), and live Bid/Ask spreads.
 - [ ] User's chosen symbols, lot size, and batch count (e.g. `5`) are saved in `config.journal.overrides.json` and `max_total_positions` is high enough for concurrent batches.
-- [ ] Confirmed Paper Shadow mode runs cleanly with zero errors before switching to Armed DEMO.
-- [ ] Confirmed **do NOT** commit or expose `config.demo.local.yaml`, `data/journal/`, or `reports/lrbot_runtime/` to any public repository.
+- [ ] Confirmed Paper Shadow mode runs cleanly with zero errors before switching to Armed Live (`-Mode Live`).
+- [ ] Confirmed **do NOT** commit or expose `config.live.local.yaml`, `config.demo.local.yaml`, `data/journal/`, or `reports/lrbot_runtime/` to any public repository.
 
 ---
 
@@ -150,9 +154,9 @@ Before handing off the running system to the user, verify every box:
 
 | Symptom | Cause & Fix |
 |---|---|
-| `Failed to initialize MetaTrader5 terminal` | Open MT5 desktop terminal first, or set `mt5.terminal_path` in `config.demo.local.yaml` to the exact `terminal64.exe`. |
-| `Account is NOT a DEMO account` / `NETTING` | Safety guard blocks non-DEMO or Netting accounts when `require_usd_hedging_demo: true`. Log into an Exness USD Hedging DEMO account. |
-| `expected 1 broker symbol match, found []` | Add the broker symbol in MT5 Market Watch or set `strategy.symbols.<KEY>.broker_symbol: "<exact_name>"` in `config.demo.local.yaml`. |
+| `Failed to initialize MetaTrader5 terminal` | Open MT5 desktop terminal first, or set `mt5.terminal_path` in `config.live.local.yaml` to the exact `terminal64.exe`. |
+| `MT5 algorithmic trading is disabled` | Click **Algo Trading** in MT5 toolbar (green icon) and check `Tools -> Options -> Expert Advisors -> Allow algorithmic trading`. |
+| `expected 1 broker symbol match, found []` | Add the broker symbol in MT5 Market Watch or set `strategy.symbols.<KEY>.broker_symbol: "<exact_name>"` in `config.live.local.yaml`. |
 | `illegal_lot_size_...` | Lot size violates broker `volume_min` / `volume_step` (e.g. indices like `US30m` may require `0.10` step). Check `Preflight` or quote specs and adjust in the checklist table. |
 | Closed trade not appearing in Journal | Confirm the position is **100% closed** (not partially open) and check whether the trade used magic `26112840`; toggle **"All Magics"** in Tab 2 to also inspect manual/EA trades. |
 | Port `8765` already in use | Another journal instance is running, or launch with `.\Start-Journal.ps1 -Port 8766`. |

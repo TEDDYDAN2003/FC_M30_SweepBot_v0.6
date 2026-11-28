@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 reports/
 data/journal/
+config.live.local.yaml
 config.demo.local.yaml
 config.journal.overrides.json
 KILL

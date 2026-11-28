@@ -7,7 +7,7 @@ from pathlib import Path
 import time
 from typing import Any
 
-from .broker import DemoSafetyError, account_check, quote_is_fresh
+from .broker import DemoSafetyError, account_check, describe_account, quote_is_fresh
 from .config import (
     RootConfig,
     TF_MINUTES,
@@ -40,17 +40,37 @@ def run_preflight(
     *,
     now_fn=time.time,
 ) -> dict[str, Any]:
-    """Read-only inspection of MT5 account, session, SMC/Top-Down state, EMAs & sample SL/TP."""
+    """Read-only inspection of connected MT5 account (DEMO or REAL), sessions, bias & sample SL/TP."""
     acct = account_check(
         mt5,
         cfg.run.mode,
         armed=False,
         require_usd_hedging_demo=cfg.safety.require_usd_hedging_demo,
+        allow_real_accounts=cfg.safety.allow_real_accounts,
     )
+    acct_info = describe_account(mt5, acct, mt5.terminal_info())
     resolved = resolve_symbols(mt5, cfg, selected_symbols, check_lots=True)
     tfs = selected_tfs if selected_tfs else list(cfg.strategy.timeframes)
     now_s = float(now_fn())
     sess = cfg.sessions.evaluate_session(now_s, cfg.run.market_close_timezone)
+
+    warnings: list[str] = []
+    if not acct_info["ready_to_trade"]:
+        warnings.append(
+            f"Algo Trading is currently OFF on {acct_info['account_type']} account #{acct_info['login']}. "
+            "Enable Algo Trading in MT5 toolbar before arming live execution."
+        )
+    max_batch = max((prof.batch_count for _k, prof in resolved.values()), default=1)
+    if acct_info["margin_mode"] == "NETTING" and max_batch > 1:
+        warnings.append(
+            f"Account #{acct_info['login']} is in NETTING mode while batch_count={max_batch}. "
+            "Multiple batch legs will aggregate into one net position per symbol on Netting accounts "
+            "(use a Hedging account for independent tickets)."
+        )
+    if cfg.run.mode == "paper":
+        warnings.append(
+            "Config run.mode is 'paper' (observe only). Use config.live.local.yaml (run.mode: live) to place orders."
+        )
 
     lanes_report: list[dict[str, Any]] = []
     for bsym, (key, sym_cfg) in resolved.items():
@@ -221,14 +241,13 @@ def run_preflight(
     return {
         "status": "ok",
         "run_mode": cfg.run.mode,
-        "account": {
-            "login": int(acct.login),
-            "server": str(acct.server),
-            "currency": str(acct.currency),
-            "equity": float(acct.equity),
-            "trade_allowed": bool(acct.trade_allowed),
-            "trade_expert": bool(acct.trade_expert),
-        },
+        "account": acct_info,
+        "account_summary": (
+            f"{acct_info['account_type']} #{acct_info['login']} ({acct_info['server']}, "
+            f"{acct_info['currency']}, {acct_info['margin_mode']})"
+        ),
+        "can_execute_live": bool(acct_info["ready_to_trade"] and cfg.run.mode in ("live", "demo", "real")),
+        "warnings": warnings,
         "magic": cfg.strategy.magic,
         "session_now": {
             "active_session": sess.active_session,
@@ -511,7 +530,9 @@ def run_scanner(
         cfg.run.mode,
         armed=armed,
         require_usd_hedging_demo=cfg.safety.require_usd_hedging_demo,
+        allow_real_accounts=cfg.safety.allow_real_accounts,
     )
+    acct_info = describe_account(mt5, acct, mt5.terminal_info())
     identity = (int(acct.login), str(acct.server))
     resolved = resolve_symbols(mt5, cfg, selected_symbols, check_lots=True)
     tfs = selected_tfs if selected_tfs else list(cfg.strategy.timeframes)
@@ -522,6 +543,9 @@ def run_scanner(
         "scanner_started",
         login=identity[0],
         server=identity[1],
+        account_type=acct_info["account_type"],
+        margin_mode=acct_info["margin_mode"],
+        currency=acct_info["currency"],
         armed=armed,
         symbols=list(resolved.keys()),
         profiles={

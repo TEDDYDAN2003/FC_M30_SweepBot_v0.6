@@ -77,7 +77,7 @@ def resolve_htf_name(parent_tf: str, setting: str = "AUTO") -> str | None:
 
 
 class RunConfig(BaseModel):
-    mode: Literal["paper", "demo"] = "paper"
+    mode: Literal["paper", "live", "demo", "real"] = "paper"
     market_close_timezone: str = "Etc/GMT-2"
 
     @field_validator("market_close_timezone")
@@ -92,8 +92,9 @@ class Mt5Config(BaseModel):
 
 
 class SafetyConfig(BaseModel):
-    emergency_flatten_hotkey_file: str = "KILL"
-    require_usd_hedging_demo: bool = True
+    emergency_flatten_hotkey_file: str = "KILL_SWITCH"
+    allow_real_accounts: bool = True
+    require_usd_hedging_demo: bool = False
 
 
 class RolloverWindow(BaseModel):

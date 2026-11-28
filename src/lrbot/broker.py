@@ -88,13 +88,67 @@ def filling_mode(mt5: Any, symbol_info: Any) -> int:
     return int(mt5.ORDER_FILLING_RETURN)
 
 
+def describe_account(mt5: Any, account: Any, terminal: Any | None = None) -> dict[str, Any]:
+    """Return a clean, standardized description of the connected MT5 account (DEMO or REAL)."""
+    trade_mode_val = int(getattr(account, "trade_mode", -1))
+    demo_const = int(getattr(mt5, "ACCOUNT_TRADE_MODE_DEMO", 0))
+    contest_const = int(getattr(mt5, "ACCOUNT_TRADE_MODE_CONTEST", 1))
+    real_const = int(getattr(mt5, "ACCOUNT_TRADE_MODE_REAL", 2))
+    trade_mode_map = {
+        demo_const: "DEMO",
+        contest_const: "CONTEST",
+        real_const: "REAL",
+    }
+    account_type = trade_mode_map.get(trade_mode_val, "UNKNOWN")
+
+    margin_val = int(getattr(account, "margin_mode", -1))
+    margin_map = {
+        int(getattr(mt5, "ACCOUNT_MARGIN_MODE_RETAIL_NETTING", 0)): "NETTING",
+        int(getattr(mt5, "ACCOUNT_MARGIN_MODE_EXCHANGE", 1)): "EXCHANGE",
+        int(getattr(mt5, "ACCOUNT_MARGIN_MODE_RETAIL_HEDGING", 2)): "HEDGING",
+    }
+    margin_mode = margin_map.get(margin_val, "UNKNOWN")
+
+    term_connected = bool(getattr(terminal, "connected", True)) if terminal is not None else True
+    term_trade_allowed = bool(getattr(terminal, "trade_allowed", True)) if terminal is not None else True
+    acct_trade_allowed = bool(getattr(account, "trade_allowed", False))
+    acct_trade_expert = bool(getattr(account, "trade_expert", False))
+    ready_to_trade = bool(
+        term_connected and term_trade_allowed and acct_trade_allowed and acct_trade_expert
+    )
+
+    return {
+        "login": int(getattr(account, "login", 0)),
+        "server": str(getattr(account, "server", "")),
+        "name": str(getattr(account, "name", "")),
+        "company": str(getattr(account, "company", "")),
+        "account_type": account_type,
+        "is_demo": account_type == "DEMO",
+        "is_real": account_type == "REAL",
+        "margin_mode": margin_mode,
+        "currency": str(getattr(account, "currency", "USD")),
+        "leverage": int(getattr(account, "leverage", 0)),
+        "balance": round(float(getattr(account, "balance", 0.0)), 2),
+        "equity": round(float(getattr(account, "equity", 0.0)), 2),
+        "floating_pnl": round(float(getattr(account, "profit", 0.0)), 2),
+        "margin": round(float(getattr(account, "margin", 0.0)), 2),
+        "margin_free": round(float(getattr(account, "margin_free", 0.0)), 2),
+        "trade_allowed": acct_trade_allowed,
+        "trade_expert": acct_trade_expert,
+        "terminal_connected": term_connected,
+        "terminal_trade_allowed": term_trade_allowed,
+        "ready_to_trade": ready_to_trade,
+    }
+
+
 def account_check(
     mt5: Any,
     run_mode: str,
     armed: bool,
     identity: tuple[int, str] | None = None,
     *,
-    require_usd_hedging_demo: bool = True,
+    require_usd_hedging_demo: bool = False,
+    allow_real_accounts: bool = True,
 ) -> Any:
     account = mt5.account_info()
     terminal = mt5.terminal_info()
@@ -116,6 +170,8 @@ def account_check(
     ):
         raise DemoSafetyError("Invalid account equity.")
 
+    info = describe_account(mt5, account, terminal)
+
     if require_usd_hedging_demo:
         if (
             account.trade_mode != mt5.ACCOUNT_TRADE_MODE_DEMO
@@ -124,13 +180,20 @@ def account_check(
         ):
             raise DemoSafetyError(
                 "Safety guard requires a USD hedging DEMO account "
-                "(set safety.require_usd_hedging_demo: false only if explicitly intended)."
+                "(set safety.require_usd_hedging_demo: false to allow REAL / any account)."
             )
 
+    if not allow_real_accounts and info["is_real"]:
+        raise DemoSafetyError(
+            "REAL MT5 account detected while safety.allow_real_accounts is false. "
+            "Set safety.allow_real_accounts: true to trade REAL accounts."
+        )
+
     if armed:
-        if run_mode != "demo":
+        if run_mode not in ("live", "demo", "real"):
             raise DemoSafetyError(
-                "Arming orders requires run.mode: demo in config AND --arm-demo on CLI."
+                "Arming orders requires run.mode: live (or run.mode: demo / real) in config "
+                "AND --arm (or --arm-demo) on CLI."
             )
         if (
             not account.trade_allowed
@@ -138,7 +201,8 @@ def account_check(
             or not terminal.trade_allowed
         ):
             raise DemoSafetyError(
-                "MT5 algorithmic trading is disabled (enable Algo Trading in MT5 toolbar & account)."
+                f"MT5 algorithmic trading is disabled on {info['account_type']} account #{info['login']} "
+                "(enable Algo Trading in MT5 toolbar & account)."
             )
 
     return account

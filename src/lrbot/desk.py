@@ -16,6 +16,7 @@ from .broker import (
     account_order_lock,
     atomic_save_json,
     broker_snapshot,
+    describe_account,
     filling_mode,
     quote_is_fresh,
     side_is_allowed,
@@ -160,8 +161,19 @@ class Desk:
 
         self.kill_path = Path(cfg.safety.emergency_flatten_hotkey_file)
         self.lock_path = self.runtime_dir / "order.lock"
-        self.state_path = self.runtime_dir / ("state_demo.json" if armed else "state_shadow.json")
-        self.log_path = self.runtime_dir / ("demo.jsonl" if armed else "shadow.jsonl")
+
+        acct_raw = mt5.account_info() if hasattr(mt5, "account_info") else None
+        acct_desc = describe_account(mt5, acct_raw) if acct_raw is not None else {"account_type": "DEMO", "is_real": False}
+        self.account_type: str = str(acct_desc["account_type"])
+        self.is_real_account: bool = bool(acct_desc["is_real"])
+
+        if armed:
+            tag = "real" if self.is_real_account else "demo"
+            self.state_path = self.runtime_dir / f"state_{tag}.json"
+            self.log_path = self.runtime_dir / f"{tag}.jsonl"
+        else:
+            self.state_path = self.runtime_dir / "state_shadow.json"
+            self.log_path = self.runtime_dir / "shadow.jsonl"
 
         self.state: dict[str, Any] = self._load_state()
         self.lanes: dict[tuple[str, str], LaneState] = {}
@@ -261,9 +273,15 @@ class Desk:
         atomic_save_json(self.state_path, self.state)
 
     def emit(self, event: str, **fields: Any) -> dict[str, Any]:
+        mode_lbl = (
+            ("real_armed" if self.is_real_account else "demo_armed")
+            if self.armed
+            else "paper_observe"
+        )
         record = {
             "ts_utc": datetime.now(timezone.utc).isoformat(),
-            "mode": "demo_armed" if self.armed else "paper_observe",
+            "mode": mode_lbl,
+            "account_type": self.account_type,
             "event": event,
             **fields,
         }
@@ -298,6 +316,7 @@ class Desk:
             self.armed,
             self.identity,
             require_usd_hedging_demo=self.cfg.safety.require_usd_hedging_demo,
+            allow_real_accounts=self.cfg.safety.allow_real_accounts,
         )
 
     def reconcile_positions(self) -> list[Any]:

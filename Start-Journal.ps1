@@ -3,7 +3,7 @@
     Starts the Local Web Journal & Batch Control Desk at http://127.0.0.1:8765/
 .EXAMPLE
     .\Start-Journal.ps1
-    .\Start-Journal.ps1 -Config .\config.demo.local.yaml -Port 8765
+    .\Start-Journal.ps1 -Config .\config.live.local.yaml -Port 8765
 #>
 [CmdletBinding()]
 param(
@@ -16,7 +16,9 @@ $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
 if (-not $Config) {
-    if (Test-Path (Join-Path $PSScriptRoot "config.demo.local.yaml")) {
+    if (Test-Path (Join-Path $PSScriptRoot "config.live.local.yaml")) {
+        $Config = ".\config.live.local.yaml"
+    } elseif (Test-Path (Join-Path $PSScriptRoot "config.demo.local.yaml")) {
         $Config = ".\config.demo.local.yaml"
     } else {
         $Config = ".\config.yaml"

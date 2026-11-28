@@ -64,6 +64,8 @@
   .pill.err .dot { background: var(--red); }
   .pill.info { border-color: rgba(56,189,248,0.4); background: var(--accent-bg); color: #7dd3fc; }
   .pill.info .dot { background: var(--accent); }
+  .pill.real { border-color: rgba(167,139,250,0.55); background: var(--purple-bg); color: #ddd6fe; }
+  .pill.real .dot { background: var(--purple); box-shadow: 0 0 8px var(--purple); }
 
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .btn {
@@ -274,7 +276,7 @@
   <div class="actions">
     <button class="btn" onclick="runPreflight()">Preflight</button>
     <button class="btn primary" id="btnStartPaper" onclick="startBot(false)">Start Paper</button>
-    <button class="btn green" id="btnStartDemo" onclick="startBot(true)">Start Armed DEMO</button>
+    <button class="btn green" id="btnStartLive" onclick="startBot(true)">Start Armed Live</button>
     <button class="btn amber hidden" id="btnStopBot" onclick="stopBot()">Stop Bot</button>
     <button class="btn ghost" onclick="syncNow()">Sync MT5</button>
     <button class="btn danger" id="btnKill" onclick="toggleKill()">Kill Switch: OFF</button>
@@ -288,7 +290,7 @@
   </div>
 
   <div id="mt5Banner" class="banner warn hidden">
-    <div id="mt5BannerMsg">Waiting for MetaTrader 5 terminal… Open MT5 (logged into your Exness DEMO account) and this desk connects automatically.</div>
+    <div id="mt5BannerMsg">Waiting for MetaTrader 5 terminal… Open MT5 (logged into your Exness DEMO or REAL account) and this desk connects automatically.</div>
     <button class="btn sm" onclick="syncNow()">Retry Connect</button>
   </div>
 
@@ -978,10 +980,10 @@ function renderOpenAndCompanion(snap) {
   // PowerShell commands
   const ps = snap.powershell || {};
   const psItems = [
-    ['Launch Journal + Armed DEMO Bot Together', ps.all],
-    ['Run Read-Only Preflight (Zero Orders)', ps.preflight],
+    ['Launch Journal + Armed Bot (DEMO or REAL Auto-Detected)', ps.all],
+    ['Run Read-Only Preflight (Checks DEMO/REAL Account, Zero Orders)', ps.preflight],
     ['Start Paper Shadow Observer in PowerShell', ps.paper],
-    ['Start Armed MT5 DEMO Bot in PowerShell (Hot-Reloads Checklist)', ps.demo],
+    ['Start Armed Bot in PowerShell (Works on DEMO & REAL, Hot-Reloads Checklist)', ps.live],
     ['Start Only Local Web Journal (http://127.0.0.1:8765/)', ps.journal],
   ];
   document.getElementById('psBox').innerHTML = psItems.map(([lbl, cmd], i) => `
@@ -1016,23 +1018,27 @@ function renderSnapshot(snap, forceForm = false) {
   document.getElementById('ovUpdatedTxt').textContent = snap.overrides_updated_utc ? `Last saved: ${snap.overrides_updated_utc}` : 'Using base YAML defaults';
   document.getElementById('chkAllMagic').checked = Boolean(snap.include_all_magic);
 
-  // MT5 Pill & Banner
+  // MT5 Pill & Banner (supports both DEMO and REAL seamlessly)
   const mt5Pill = document.getElementById('mt5Pill');
   const mt5Banner = document.getElementById('mt5Banner');
+  const btnLive = document.getElementById('btnStartLive');
   if (snap.mt5.connected && snap.mt5.account) {
     const a = snap.mt5.account;
-    mt5Pill.className = 'pill ok';
-    document.getElementById('mt5PillTxt').textContent = `MT5 ${a.trade_mode} #${a.login} · ${a.server} (${a.margin_mode})`;
+    const acctType = a.account_type || a.trade_mode || 'MT5';
+    mt5Pill.className = a.is_real ? 'pill real' : 'pill ok';
+    document.getElementById('mt5PillTxt').textContent = `MT5 ${acctType} #${a.login} · ${a.server} (${a.margin_mode})`;
+    btnLive.textContent = a.is_real ? 'Start Armed (REAL)' : `Start Armed (${acctType})`;
     mt5Banner.classList.add('hidden');
     document.getElementById('kpiEquity').textContent = `${fmtBal(a.equity)} / ${fmtBal(a.balance)}`;
-    document.getElementById('kpiFloat').innerHTML = `Floating: <span class="mono ${clsMoney(a.floating_pnl)}">${fmtMoney(a.floating_pnl)}</span> · Free: ${fmtBal(a.margin_free)}`;
+    document.getElementById('kpiFloat').innerHTML = `${esc(acctType)} · Floating: <span class="mono ${clsMoney(a.floating_pnl)}">${fmtMoney(a.floating_pnl)}</span> · Free: ${fmtBal(a.margin_free)}`;
   } else {
     mt5Pill.className = 'pill warn';
     document.getElementById('mt5PillTxt').textContent = 'MT5: Waiting for terminal';
+    btnLive.textContent = 'Start Armed Live';
     mt5Banner.classList.remove('hidden');
     document.getElementById('mt5BannerMsg').textContent = snap.mt5.error || 'Waiting for MetaTrader 5 terminal…';
     document.getElementById('kpiEquity').textContent = 'Offline';
-    document.getElementById('kpiFloat').textContent = 'Connect MT5 to stream balance';
+    document.getElementById('kpiFloat').textContent = 'Connect MT5 (DEMO or REAL) to stream balance';
   }
 
   // Session Pill
@@ -1044,23 +1050,24 @@ function renderSnapshot(snap, forceForm = false) {
   // Bot Pill & Buttons
   const b = snap.bot;
   const bp = document.getElementById('botPill');
+  const connType = (snap.mt5 && snap.mt5.account && (snap.mt5.account.account_type || snap.mt5.account.trade_mode)) || 'LIVE';
   if (b.managed_running) {
-    bp.className = b.armed ? 'pill ok' : 'pill info';
-    document.getElementById('botPillTxt').textContent = `Bot: ${b.armed ? 'ARMED DEMO' : 'PAPER'} (PID ${b.pid})`;
+    bp.className = b.armed ? (connType === 'REAL' ? 'pill real' : 'pill ok') : 'pill info';
+    document.getElementById('botPillTxt').textContent = `Bot: ${b.armed ? 'ARMED ' + connType : 'PAPER'} (PID ${b.pid})`;
     document.getElementById('btnStartPaper').classList.add('hidden');
-    document.getElementById('btnStartDemo').classList.add('hidden');
+    document.getElementById('btnStartLive').classList.add('hidden');
     document.getElementById('btnStopBot').classList.remove('hidden');
   } else if (b.external_active) {
     bp.className = 'pill ok';
     document.getElementById('botPillTxt').textContent = 'Bot: PowerShell Active';
     document.getElementById('btnStartPaper').classList.remove('hidden');
-    document.getElementById('btnStartDemo').classList.remove('hidden');
+    document.getElementById('btnStartLive').classList.remove('hidden');
     document.getElementById('btnStopBot').classList.add('hidden');
   } else {
     bp.className = 'pill';
     document.getElementById('botPillTxt').textContent = 'Bot: Stopped';
     document.getElementById('btnStartPaper').classList.remove('hidden');
-    document.getElementById('btnStartDemo').classList.remove('hidden');
+    document.getElementById('btnStartLive').classList.remove('hidden');
     document.getElementById('btnStopBot').classList.add('hidden');
   }
 
@@ -1189,12 +1196,16 @@ async function startBot(armed) {
     showToast('Save your checklist changes first before starting the bot.', true);
     return;
   }
-  if (armed && !confirm('Start the M30 Sweep bot in ARMED MT5 DEMO mode? Ensure config has run.mode: demo and MT5 AutoTrading is ON.')) {
+  const acct = SNAP && SNAP.mt5 && SNAP.mt5.account;
+  const acctDesc = acct
+    ? `${acct.account_type || acct.trade_mode} #${acct.login} (${acct.server}, Equity ${fmtBal(acct.equity)})`
+    : 'the connected MT5 account (DEMO or REAL)';
+  if (armed && !confirm(`Start the M30 Sweep bot in ARMED LIVE mode on ${acctDesc}? Ensure config has run.mode: live and MT5 Algo Trading is ON.`)) {
     return;
   }
   try {
     await api('/api/bot/start', { method: 'POST', body: JSON.stringify({ armed }) });
-    showToast(armed ? 'Started bot in ARMED DEMO mode.' : 'Started bot in Paper Shadow mode.');
+    showToast(armed ? `Started bot in ARMED mode on ${acctDesc}.` : 'Started bot in Paper Shadow mode.');
     await pollSnapshot(false);
   } catch (e) {
     showToast(e.message, true);
@@ -1229,6 +1240,17 @@ async function runPreflight() {
   try {
     const res = await api('/api/preflight', { method: 'POST', body: '{}' });
     const pf = res.preflight;
+    const a = pf.account || {};
+    const acctType = a.account_type || 'UNKNOWN';
+    const typeBadge = a.is_real
+      ? `<span class="pill real" style="padding:2px 8px;">REAL ACCOUNT</span>`
+      : `<span class="pill ok" style="padding:2px 8px;">${esc(acctType)} ACCOUNT</span>`;
+    const readyBadge = pf.can_execute_live
+      ? `<span class="pill ok" style="padding:2px 8px;">READY FOR ${esc(acctType)} EXECUTION</span>`
+      : `<span class="pill warn" style="padding:2px 8px;">PREFLIGHT ONLY (CHECK WARNINGS)</span>`;
+    const warnHtml = (pf.warnings || []).length
+      ? `<div class="banner warn" style="margin:10px 0;">${pf.warnings.map(w => `<div>• ${esc(w)}</div>`).join('')}</div>`
+      : '';
     const rows = (pf.lanes || []).map(l => `<tr>
       <td><strong>${esc(l.symbol_key)}</strong> <span class="dim mono">${esc(l.broker_symbol)}</span></td>
       <td class="mono">${esc(l.tf)}</td>
@@ -1240,12 +1262,17 @@ async function runPreflight() {
       <td class="mono">${l.sample_batch_risk_usd != null ? '$' + l.sample_batch_risk_usd : (l.sample_plan_blocked || '—')}</td>
     </tr>`).join('');
     document.getElementById('preflightBody').innerHTML = `
-      <div style="margin-bottom:10px;display:flex;gap:14px;flex-wrap:wrap;" class="mono">
-        <span>Account: <strong>#${pf.account.login}</strong> (${esc(pf.account.server)})</span>
-        <span>Equity: <strong>${fmtBal(pf.account.equity)}</strong></span>
-        <span>AutoTrading: <strong>${pf.account.trade_expert ? 'ON' : 'OFF'}</strong></span>
+      <div style="margin-bottom:10px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;" class="mono">
+        ${typeBadge}
+        ${readyBadge}
+        <span>Login: <strong>#${a.login}</strong> (${esc(a.server)})</span>
+        <span>Margin: <strong>${esc(a.margin_mode || '—')}</strong></span>
+        <span>Currency: <strong>${esc(a.currency || '—')}</strong></span>
+        <span>Equity: <strong>${fmtBal(a.equity)}</strong></span>
+        <span>Algo Trading: <strong>${a.ready_to_trade ? 'ON' : 'OFF'}</strong></span>
         <span>Magic: <strong>${pf.magic}</strong></span>
       </div>
+      ${warnHtml}
       <div class="tbl-wrap"><table class="tbl">
         <thead><tr><th>Symbol</th><th>TF</th><th>Lots × Batch</th><th>H1 / H4</th><th>Spread</th><th>Session</th><th>Params</th><th>Est. Batch Risk</th></tr></thead>
         <tbody>${rows}</tbody>

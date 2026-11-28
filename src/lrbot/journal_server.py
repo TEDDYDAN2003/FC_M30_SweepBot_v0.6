@@ -27,6 +27,7 @@ from urllib.parse import urlparse
 import webbrowser
 
 from . import __version__
+from .broker import describe_account
 from .desk import account_runtime_dir, parse_batch_comment, resolve_symbol_catalogue
 from .feed import fetch_bars, fetch_tick
 from .journal_db import JournalStore, account_journal_dir
@@ -116,7 +117,7 @@ class ManagedBotProcess:
                 str(self.config_path),
             ]
             if armed:
-                cmd.append("--arm-demo")
+                cmd.append("--arm")
             env = dict(os.environ)
             src_dir = str((self.root_dir / "src").resolve())
             existing_pp = env.get("PYTHONPATH", "")
@@ -138,7 +139,7 @@ class ManagedBotProcess:
             self._started_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
             self._command = cmd
             self._logs.clear()
-            self._logs.append(f"[{self._started_utc}] Launched PID={proc.pid} ({'ARMED DEMO' if armed else 'PAPER SHADOW'})")
+            self._logs.append(f"[{self._started_utc}] Launched PID={proc.pid} ({'ARMED LIVE (DEMO/REAL)' if armed else 'PAPER SHADOW'})")
             t = threading.Thread(target=self._reader, args=(proc,), daemon=True)
             t.start()
             return self.status_unlocked()
@@ -276,33 +277,13 @@ class JournalService:
                 self._mt5_error = "MT5 terminal disconnected — waiting for reconnect..."
                 return {"connected": False, "error": self._mt5_error}
 
-            login = int(getattr(acct, "login", 0))
-            server = str(getattr(acct, "server", ""))
-            trade_mode_map = {
-                int(getattr(mt5, "ACCOUNT_TRADE_MODE_DEMO", 0)): "DEMO",
-                int(getattr(mt5, "ACCOUNT_TRADE_MODE_CONTEST", 1)): "CONTEST",
-                int(getattr(mt5, "ACCOUNT_TRADE_MODE_REAL", 2)): "REAL",
-            }
-            margin_mode_map = {
-                int(getattr(mt5, "ACCOUNT_MARGIN_MODE_RETAIL_NETTING", 0)): "NETTING",
-                int(getattr(mt5, "ACCOUNT_MARGIN_MODE_EXCHANGE", 1)): "EXCHANGE",
-                int(getattr(mt5, "ACCOUNT_MARGIN_MODE_RETAIL_HEDGING", 2)): "HEDGING",
-            }
+            term = mt5.terminal_info() if hasattr(mt5, "terminal_info") else None
+            acct_desc = describe_account(mt5, acct, term)
+            login = int(acct_desc["login"])
+            server = str(acct_desc["server"])
             self._account = {
-                "login": login,
-                "server": server,
-                "name": str(getattr(acct, "name", "")),
-                "currency": str(getattr(acct, "currency", "USD")),
-                "balance": round(float(getattr(acct, "balance", 0.0)), 2),
-                "equity": round(float(getattr(acct, "equity", 0.0)), 2),
-                "floating_pnl": round(float(getattr(acct, "profit", 0.0)), 2),
-                "margin": round(float(getattr(acct, "margin", 0.0)), 2),
-                "margin_free": round(float(getattr(acct, "margin_free", 0.0)), 2),
-                "leverage": int(getattr(acct, "leverage", 0)),
-                "trade_mode": trade_mode_map.get(int(getattr(acct, "trade_mode", -1)), "UNKNOWN"),
-                "margin_mode": margin_mode_map.get(int(getattr(acct, "margin_mode", -1)), "UNKNOWN"),
-                "trade_allowed": bool(getattr(acct, "trade_allowed", False)),
-                "trade_expert": bool(getattr(acct, "trade_expert", False)),
+                **acct_desc,
+                "trade_mode": acct_desc["account_type"],
             }
 
             # Ensure SQLite store is bound to this exact MT5 account
@@ -393,16 +374,18 @@ class JournalService:
             pos_list.sort(key=lambda x: (not x["owned"], -x["ticket"]))
             self._open_positions = pos_list
 
-            # Real-time closed-trade journal sync
+            # Real-time closed-trade journal sync (reads real.jsonl or demo.jsonl automatically)
             rdir = account_runtime_dir(self.root_dir, login, server)
-            demo_log = rdir / "demo.jsonl"
+            preferred_log = rdir / ("real.jsonl" if acct_desc["is_real"] else "demo.jsonl")
+            fallback_log = rdir / ("demo.jsonl" if acct_desc["is_real"] else "real.jsonl")
+            audit_log = preferred_log if preferred_log.exists() else (fallback_log if fallback_log.exists() else None)
             self._last_sync_result = self._store.sync_from_mt5(
                 mt5,
                 magic=magic,
                 account_login=login,
                 account_server=server,
                 broker_to_key=broker_to_key,
-                demo_log_path=demo_log if demo_log.exists() else None,
+                demo_log_path=audit_log,
                 backfill_days=self.eff_cfg.journal.backfill_days,
                 include_all_magic=self._include_all_magic,
                 now_s=now_s,
@@ -444,7 +427,7 @@ class JournalService:
             rdir = account_runtime_dir(self.root_dir, self._account["login"], self._account["server"])
         state_files = []
         if rdir and rdir.exists():
-            for name in ("state_demo.json", "state_shadow.json", "demo.jsonl", "shadow.jsonl"):
+            for name in ("state_real.json", "real.jsonl", "state_demo.json", "demo.jsonl", "state_shadow.json", "shadow.jsonl"):
                 p = rdir / name
                 if p.exists():
                     state_files.append(p)
@@ -456,9 +439,11 @@ class JournalService:
             age_s = time.time() - newest.stat().st_mtime
             last_activity_utc = datetime.fromtimestamp(newest.stat().st_mtime, timezone.utc).isoformat(timespec="seconds")
             external_active = age_s <= 180.0
-            demo_log = rdir / "demo.jsonl" if rdir else None
-            shadow_log = rdir / "shadow.jsonl" if rdir else None
-            recent_log = demo_log if (demo_log and demo_log.exists()) else shadow_log
+            for candidate in ("real.jsonl", "demo.jsonl", "shadow.jsonl"):
+                p = rdir / candidate if rdir else None
+                if p and p.exists():
+                    recent_log = p
+                    break
         return {
             "external_active": external_active,
             "last_activity_utc": last_activity_utc,
@@ -514,9 +499,9 @@ class JournalService:
             ps_commands = {
                 "preflight": f".\\Start-Bot.ps1 -Mode Preflight -Config .\\{cfg_rel}",
                 "paper": f".\\Start-Bot.ps1 -Mode Paper -Config .\\{cfg_rel}",
-                "demo": f".\\Start-Bot.ps1 -Mode Demo -Config .\\{cfg_rel}",
+                "live": f".\\Start-Bot.ps1 -Mode Live -Config .\\{cfg_rel}",
                 "journal": f".\\Start-Journal.ps1 -Config .\\{cfg_rel}",
-                "all": f".\\Start-All.ps1 -BotMode Demo -Config .\\{cfg_rel}",
+                "all": f".\\Start-All.ps1 -BotMode Live -Config .\\{cfg_rel}",
             }
 
             return {

@@ -1,13 +1,14 @@
 <#
 .SYNOPSIS
     Launches BOTH the Local Web Journal (http://127.0.0.1:8765/) AND the FC M30 Sweep Bot together.
+    Works seamlessly on BOTH DEMO and REAL MT5 accounts.
 .EXAMPLE
     .\Start-All.ps1
-    .\Start-All.ps1 -BotMode Demo
+    .\Start-All.ps1 -BotMode Live
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet("Paper", "Demo", "JournalOnly")]
+    [ValidateSet("Paper", "Live", "Demo", "Real", "JournalOnly")]
     [string]$BotMode = "Paper",
     [string]$Config = "",
     [int]$Port = 8765
@@ -17,7 +18,9 @@ $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
 if (-not $Config) {
-    if (Test-Path (Join-Path $PSScriptRoot "config.demo.local.yaml")) {
+    if (Test-Path (Join-Path $PSScriptRoot "config.live.local.yaml")) {
+        $Config = ".\config.live.local.yaml"
+    } elseif (Test-Path (Join-Path $PSScriptRoot "config.demo.local.yaml")) {
         $Config = ".\config.demo.local.yaml"
     } else {
         $Config = ".\config.yaml"
@@ -35,5 +38,5 @@ if ($BotMode -eq "JournalOnly") {
     exit 0
 }
 
-Write-Host "2/2 Starting FC M30 Sweep Bot ($BotMode mode) in this PowerShell window ..." -ForegroundColor Green
+Write-Host "2/2 Starting FC M30 Sweep Bot ($BotMode mode — DEMO & REAL ready) in this PowerShell window ..." -ForegroundColor Green
 & "$PSScriptRoot\Start-Bot.ps1" -Mode $BotMode -Config $Config

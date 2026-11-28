@@ -4,13 +4,14 @@
 # =============================================================================
 # SAFETY:
 #   - Default run.mode is "paper" (zero broker orders sent).
-#   - Copy to config.demo.local.yaml and set run.mode: demo to trade on MT5 DEMO.
+#   - Copy to config.live.local.yaml and set run.mode: live to trade on ANY connected
+#     MT5 account (BOTH DEMO and REAL are auto-detected and supported without hesitation).
 #   - Live edits from http://127.0.0.1:8765/ are written atomically to the
 #     sibling file `config.journal.overrides.json` — this YAML is never overwritten.
 # =============================================================================
 
 run:
-  mode: demo                     # "paper" (observer only) | "demo" (MT5 DEMO only)
+  mode: live                     # "paper" (observer only) | "live" (DEMO & REAL) | "demo" | "real"
   poll_seconds: 1.5               # Idle poll interval (seconds)
   fast_poll_seconds: 0.5          # Active monitoring interval while managing open positions
   market_close_timezone: America/New_York
@@ -20,8 +21,10 @@ mt5:
   terminal_path: ""
 
 safety:
-  # Enforce USD Hedging DEMO account before sending any order (strongly recommended for batch entries)
-  require_usd_hedging_demo: true
+  # Allow BOTH DEMO and REAL MT5 accounts seamlessly (preflight auto-detects and verifies account)
+  allow_real_accounts: true
+  # Set to true ONLY if you explicitly want to lock the bot to USD Hedging DEMO accounts
+  require_usd_hedging_demo: false
   # Create this file (or click Emergency Kill Switch in the Web Journal) to flatten all bot positions
   emergency_flatten_hotkey_file: KILL_SWITCH
 
